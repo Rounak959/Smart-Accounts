@@ -50,7 +50,7 @@
             </span>
           </div>
           <p class="text-[10px] tracking-wide uppercase text-blue-200 truncate">
-            Offline Accounting &amp; GST Suite • Voucher No. = Invoice No. • Created by Rounak
+            Cloud-Synced Accounting &amp; GST Suite • Voucher No. = Invoice No. • Created by Rounak
           </p>
         </div>
       </div>
@@ -61,7 +61,10 @@
           <span id="header-company-name" class="max-w-[140px] truncate">Default Company</span>
           <i class="fa-solid fa-chevron-down text-[10px] text-blue-200"></i>
         </button>
-        <button type="button" onclick="saveData(); showToast('Saved to browser storage.');" class="rounded-lg border border-amber-300/60 bg-amber-400/20 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/30">
+        <button type="button" onclick="pullFromCloud(activeCompanyId, true)" class="rounded-lg border border-emerald-300/60 bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-100 hover:bg-emerald-500/30">
+          Sync Now
+        </button>
+        <button type="button" onclick="saveData(); pushToCloudDebounced(true); showToast('Saved & syncing to sheet.');" class="rounded-lg border border-amber-300/60 bg-amber-400/20 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/30">
           Save (Ctrl+S)
         </button>
         <button type="button" onclick="exportExcel('BOTH')" class="rounded-lg bg-[#f4c430] px-3.5 py-1.5 text-xs font-bold text-[#112e63] shadow-sm hover:bg-amber-300">
@@ -85,7 +88,7 @@
     <aside id="sidebar" class="fixed lg:sticky top-[62px] sm:top-[64px] left-0 z-30 h-[calc(100vh-62px)] sm:h-[calc(100vh-64px)] w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 shadow-lg lg:shadow-none">
       <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
         <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Gateway Menu</span>
-        <span class="text-[10px] font-semibold text-emerald-600">OFFLINE</span>
+        <span id="sync-status-badge" class="text-[10px] font-semibold text-amber-600">LOCAL</span>
       </div>
       <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-1">
         <p class="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1a4388]">Overview</p>
@@ -319,15 +322,15 @@
           </div>
         </section>
 
-        <!-- 3. ENTRY RANDOMIZER (CLUSTERED DATES + MULTI-ITEM) -->
+        <!-- 3. ENTRY RANDOMIZER -->
         <section id="view-randomizer" class="hidden fade-in space-y-5">
           <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
                 <h3 class="text-sm font-bold text-slate-900">Smart Entry Randomizer (Multi-Item &amp; Clustered Dates)</h3>
-                <p class="text-xs text-slate-500">Creates realistic bills with 2–4 items under the same Invoice No. (~95% multi-item, ~5% single-item). <strong>Run ₹5L Preset</strong> auto-fills ₹5,00,000 target (₹3,500–₹9,900/bill) in 1 click.</p>
+                <p class="text-xs text-slate-500">Creates realistic bills with 2–4 items under the same Invoice No. (~95% multi-item, ~5% single-item).</p>
               </div>
-              <button type="button" onclick="runMultiSplitPreset()" title="1-click shortcut: sets Target ₹5,00,000, Bill Range ₹3,500–₹9,900, and Smart Multi-Item Mix" class="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0 hover:bg-slate-800">
+              <button type="button" onclick="runMultiSplitPreset()" class="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0 hover:bg-slate-800">
                 Run ₹5L Preset
               </button>
             </div>
@@ -605,7 +608,7 @@
     </div>
   </aside>
 
-  <!-- Custom Delete Confirmation Modal (for Masters, Companies & Reset only; NOT bills) -->
+  <!-- Custom Delete Confirmation Modal -->
   <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
     <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 fade-in">
       <div class="flex items-start gap-3">
@@ -631,6 +634,10 @@
   <script>
     const COMPANIES_KEY = "sa_pro_companies_v2";
     const ACTIVE_COMP_KEY = "sa_pro_active_comp_v2";
+
+    // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BETWEEN THE QUOTES BELOW:
+    const CLOUD_SYNC_URL = "https://github.dev/Rounak959/Smart-Accounts";
+    let cloudSaveTimer = null;
 
     const DEFAULT_ITEMS = [
       { id: "it1", name: "UltraTech Cement 50kg", hsn: "2523", unit: "BAG", gst: 28, stock: 120, rate: 390 },
@@ -663,6 +670,75 @@
     let pendingRandBills = [];
     let pendingConfirmAction = null;
 
+    function setSyncBadge(text, cls) {
+      const el = document.getElementById("sync-status-badge");
+      if (!el) return;
+      el.textContent = text;
+      el.className = `text-[10px] font-semibold ${cls}`;
+    }
+
+    function hasCloudUrl() {
+      return Boolean(CLOUD_SYNC_URL && !CLOUD_SYNC_URL.includes("PASTE_YOUR_WEB_APP_URL_HERE") && CLOUD_SYNC_URL.startsWith("https://"));
+    }
+
+    async function pullFromCloud(companyId = activeCompanyId, showFeedback = false) {
+      if (!hasCloudUrl()) {
+        setSyncBadge("LOCAL", "text-amber-600");
+        if (showFeedback) showToast("Paste your Apps Script Web App URL in CLOUD_SYNC_URL first.", "error");
+        return;
+      }
+      setSyncBadge("SYNCING...", "text-indigo-600");
+      try {
+        const res = await fetch(`${CLOUD_SYNC_URL}?companyId=${encodeURIComponent(companyId)}`);
+        const json = await res.json();
+        if (json && json.ok && json.data) {
+          state = {
+            items: Array.isArray(json.data.items) ? json.data.items : cloneDefault(DEFAULT_ITEMS),
+            parties: Array.isArray(json.data.parties) ? json.data.parties : cloneDefault(DEFAULT_PARTIES),
+            vouchers: Array.isArray(json.data.vouchers) ? json.data.vouchers : [],
+            taxConfig: { ...DEFAULT_TAX, ...(json.data.taxConfig || {}) }
+          };
+          localStorage.setItem(getCompanyStorageKey(companyId), JSON.stringify(state));
+          refreshAllUI();
+          setSyncBadge("CLOUD OK", "text-emerald-600");
+          if (showFeedback) showToast("Synced latest data from Google Sheet.");
+        } else {
+          setSyncBadge("CLOUD READY", "text-emerald-600");
+          if (showFeedback) showToast("No cloud rows yet for this company.");
+        }
+      } catch (err) {
+        console.warn("Cloud pull skipped:", err);
+        setSyncBadge("OFFLINE", "text-rose-600");
+        if (showFeedback) showToast("Could not reach Google Sheet.", "error");
+      }
+    }
+
+    function pushToCloudDebounced(immediate = false) {
+      if (!hasCloudUrl()) return;
+      clearTimeout(cloudSaveTimer);
+      const runPush = async () => {
+        setSyncBadge("SAVING...", "text-indigo-600");
+        try {
+          await fetch(CLOUD_SYNC_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify({
+              companyId: activeCompanyId,
+              companyName: getActiveCompanyName(),
+              data: state
+            })
+          });
+          setSyncBadge("CLOUD OK", "text-emerald-600");
+        } catch (err) {
+          console.warn("Cloud push skipped:", err);
+          setSyncBadge("OFFLINE", "text-rose-600");
+        }
+      };
+      if (immediate) runPush();
+      else cloudSaveTimer = setTimeout(runPush, 1200);
+    }
+
     function askConfirmDelete(message, onConfirm, title = "Confirm Deletion", okLabel = "Yes, Delete") {
       const modal = document.getElementById("confirm-modal");
       const titleEl = document.getElementById("confirm-modal-title");
@@ -693,54 +769,32 @@
       pendingConfirmAction = null;
     }
 
-    function cloneDefault(obj) {
-      return JSON.parse(JSON.stringify(obj));
-    }
-
-    function round2(n) {
-      return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
-    }
-
-    function fmtINR(n) {
-      return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    }
-
+    function cloneDefault(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
+    function fmtINR(n) { return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function escHtml(str) {
-      return String(str ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+      return String(str ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function showToast(msg, type = "success") {
       const container = document.getElementById("toast-container");
       if (!container) return;
       const el = document.createElement("div");
-      const cls = type === "error"
-        ? "bg-rose-600 text-white border-rose-700"
-        : "bg-slate-900 text-white border-slate-700";
+      const cls = type === "error" ? "bg-rose-600 text-white border-rose-700" : "bg-slate-900 text-white border-slate-700";
       el.className = `pointer-events-auto rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg fade-in ${cls}`;
       el.textContent = msg;
       container.appendChild(el);
       setTimeout(() => { el.remove(); }, 3200);
     }
 
-    function getCompanyStorageKey(compId) {
-      return `sa_pro_data_${compId}`;
-    }
-
+    function getCompanyStorageKey(compId) { return `sa_pro_data_${compId}`; }
     function getActiveCompanyName() {
       const found = companies.find(c => c.id === activeCompanyId);
       return found ? found.name : "Default Company";
     }
 
     function initCompaniesAndLoad() {
-      try {
-        companies = JSON.parse(localStorage.getItem(COMPANIES_KEY) || "[]");
-      } catch {
-        companies = [];
-      }
+      try { companies = JSON.parse(localStorage.getItem(COMPANIES_KEY) || "[]"); } catch { companies = []; }
       if (!companies.length) {
         companies = [{ id: "comp_default", name: "Default Company" }];
         localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
@@ -773,12 +827,7 @@
           saveData();
         }
       } catch {
-        state = {
-          items: cloneDefault(DEFAULT_ITEMS),
-          parties: cloneDefault(DEFAULT_PARTIES),
-          vouchers: [],
-          taxConfig: { ...DEFAULT_TAX }
-        };
+        state = { items: cloneDefault(DEFAULT_ITEMS), parties: cloneDefault(DEFAULT_PARTIES), vouchers: [], taxConfig: { ...DEFAULT_TAX } };
       }
       const hdr = document.getElementById("header-company-name");
       if (hdr) hdr.textContent = getActiveCompanyName();
@@ -789,6 +838,7 @@
       localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
       localStorage.setItem(getCompanyStorageKey(activeCompanyId), JSON.stringify(state));
       renderCompanyList();
+      pushToCloudDebounced(false);
     }
 
     function toggleCompanyDrawer() {
@@ -809,10 +859,7 @@
       const inp = document.getElementById("new-company-name");
       const blank = !!document.getElementById("new-company-blank")?.checked;
       const name = (inp?.value || "").trim();
-      if (!name) {
-        showToast("Enter a company name first.", "error");
-        return;
-      }
+      if (!name) { showToast("Enter a company name first.", "error"); return; }
       const id = "comp_" + Date.now();
       companies.push({ id, name });
       localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
@@ -823,6 +870,7 @@
       inp.value = "";
       loadCompanyState(id);
       refreshAllUI();
+      pushToCloudDebounced(true);
       showToast(`Created & switched to "${name}".`);
     }
 
@@ -830,31 +878,26 @@
       saveData();
       loadCompanyState(compId);
       refreshAllUI();
+      pullFromCloud(compId, false);
       showToast(`Switched to "${getActiveCompanyName()}".`);
     }
 
     function deleteCompany(compId) {
-      if (companies.length <= 1) {
-        showToast("Cannot delete the last remaining company.", "error");
-        return;
-      }
+      if (companies.length <= 1) { showToast("Cannot delete the last remaining company.", "error"); return; }
       const targetComp = companies.find(c => c.id === compId);
       const compName = targetComp ? targetComp.name : "this company";
-      askConfirmDelete(
-        `Are you sure you want to delete company "${compName}" and all its stored vouchers and items?`,
-        () => {
-          companies = companies.filter(c => c.id !== compId);
-          localStorage.removeItem(getCompanyStorageKey(compId));
-          localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
-          if (activeCompanyId === compId) {
-            loadCompanyState(companies[0].id);
-            refreshAllUI();
-          } else {
-            renderCompanyList();
-          }
-          showToast("Company deleted.");
+      askConfirmDelete(`Are you sure you want to delete company "${compName}"?`, () => {
+        companies = companies.filter(c => c.id !== compId);
+        localStorage.removeItem(getCompanyStorageKey(compId));
+        localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
+        if (activeCompanyId === compId) {
+          loadCompanyState(companies[0].id);
+          refreshAllUI();
+        } else {
+          renderCompanyList();
         }
-      );
+        showToast("Company deleted.");
+      });
     }
 
     function renderCompanyList() {
@@ -880,10 +923,8 @@
     }
 
     function toggleSidebar() {
-      const sb = document.getElementById("sidebar");
-      const bd = document.getElementById("sidebar-backdrop");
-      sb.classList.toggle("-translate-x-full");
-      bd.classList.toggle("hidden");
+      document.getElementById("sidebar").classList.toggle("-translate-x-full");
+      document.getElementById("sidebar-backdrop").classList.toggle("hidden");
     }
 
     function switchTab(tab) {
@@ -926,10 +967,7 @@
     }
 
     function formatDDMMYYYY(dt) {
-      const dd = String(dt.getDate()).padStart(2, "0");
-      const mm = String(dt.getMonth() + 1).padStart(2, "0");
-      const yyyy = dt.getFullYear();
-      return `${dd}/${mm}/${yyyy}`;
+      return `${String(dt.getDate()).padStart(2, "0")}/${String(dt.getMonth() + 1).padStart(2, "0")}/${dt.getFullYear()}`;
     }
 
     function buildClusteredDates(startStr, endStr, count, cluster) {
@@ -939,17 +977,10 @@
       const maxT = Math.max(start.getTime(), end.getTime());
       const dayMs = 86400000;
       const totalDays = Math.max(1, Math.round((maxT - minT) / dayMs) + 1);
-
-      const allDays = [];
-      for (let i = 0; i < totalDays; i++) {
-        allDays.push(formatDDMMYYYY(new Date(minT + i * dayMs)));
-      }
-
+      const allDays = Array.from({ length: totalDays }, (_, i) => formatDDMMYYYY(new Date(minT + i * dayMs)));
       if (!cluster || allDays.length <= 2) {
         return Array.from({ length: count }, () => allDays[Math.floor(Math.random() * allDays.length)]);
       }
-
-      // Pick ~35-45% anchor dates inside range and repeat them in clusters
       const anchorCount = Math.max(2, Math.min(allDays.length, Math.ceil(allDays.length * 0.4)));
       const anchors = [...allDays].sort(() => Math.random() - 0.5).slice(0, anchorCount).sort();
       return Array.from({ length: count }, (_, i) => anchors[i % anchors.length]);
@@ -970,20 +1001,12 @@
       const prevVal = randItemEl.value || "__MULTI_MIX__";
       const q = (document.getElementById("rand-item-search")?.value || "").trim().toLowerCase();
       const matchingItems = state.items.filter(it =>
-        !q ||
-        String(it.name || "").toLowerCase().includes(q) ||
-        String(it.hsn || "").toLowerCase().includes(q)
+        !q || String(it.name || "").toLowerCase().includes(q) || String(it.hsn || "").toLowerCase().includes(q)
       );
       const pinnedMixOption = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (2–4 items/bill)</option>`;
-      const itemOptions = matchingItems
-        .map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} (₹${it.rate})</option>`)
-        .join("");
+      const itemOptions = matchingItems.map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} (₹${it.rate})</option>`).join("");
       randItemEl.innerHTML = pinnedMixOption + itemOptions;
-      if ([...randItemEl.options].some(o => o.value === prevVal)) {
-        randItemEl.value = prevVal;
-      } else {
-        randItemEl.value = "__MULTI_MIX__";
-      }
+      randItemEl.value = [...randItemEl.options].some(o => o.value === prevVal) ? prevVal : "__MULTI_MIX__";
     }
 
     function refreshAllUI() {
@@ -1054,8 +1077,7 @@
       document.getElementById("clr-step1-pill").className = step === 1 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
       document.getElementById("clr-step2-pill").className = step === 2 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
       if (step === 2) {
-        const tgt = Number(document.getElementById("clr-target")?.value) || 0;
-        document.getElementById("clr-step2-target").textContent = fmtINR(tgt);
+        document.getElementById("clr-step2-target").textContent = fmtINR(Number(document.getElementById("clr-target")?.value) || 0);
         renderClearanceChecklist();
       }
     }
@@ -1069,18 +1091,11 @@
         const blocked = Number(it.stock) <= 2;
         return `
           <tr class="${blocked ? "bg-rose-50/70 opacity-75" : "hover:bg-slate-50"}">
-            <td class="px-4 py-2 text-center">
-              <input type="checkbox" class="clr-item-chk rounded text-indigo-600" data-id="${escHtml(it.id)}" ${blocked ? "disabled" : "checked"} />
-            </td>
-            <td class="px-4 py-2 font-medium text-slate-900">
-              ${escHtml(it.name)} <span class="text-[11px] text-slate-400">(${escHtml(it.hsn || "-")})</span>
-              ${blocked ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold">Blocked ≤ 2</span>` : ""}
-            </td>
+            <td class="px-4 py-2 text-center"><input type="checkbox" class="clr-item-chk rounded text-indigo-600" data-id="${escHtml(it.id)}" ${blocked ? "disabled" : "checked"} /></td>
+            <td class="px-4 py-2 font-medium text-slate-900">${escHtml(it.name)} <span class="text-[11px] text-slate-400">(${escHtml(it.hsn || "-")})</span></td>
             <td class="px-4 py-2 text-center">${escHtml(it.unit || "PCS")} • ${it.gst}%</td>
             <td class="px-4 py-2 text-right font-bold ${blocked ? "text-rose-600" : "text-emerald-700"}">${it.stock}</td>
-            <td class="px-4 py-2 text-right">
-              <input type="number" step="any" data-id="${escHtml(it.id)}" value="${it.rate}" ${blocked ? "disabled" : ""} class="clr-rate-inp w-24 px-2 py-1 rounded border border-slate-300 text-right text-xs" />
-            </td>
+            <td class="px-4 py-2 text-right"><input type="number" step="any" data-id="${escHtml(it.id)}" value="${it.rate}" ${blocked ? "disabled" : ""} class="clr-rate-inp w-24 px-2 py-1 rounded border border-slate-300 text-right text-xs" /></td>
             <td class="px-4 py-2 text-right text-slate-500">₹${Number(it.rate).toFixed(2)}</td>
           </tr>
         `;
@@ -1099,35 +1114,26 @@
       const isInterState = !!document.getElementById("clr-interstate")?.checked;
 
       const checkedBoxes = Array.from(document.querySelectorAll(".clr-item-chk:checked"));
-      if (!checkedBoxes.length) {
-        showToast("Please select at least one available item (Stock > 2).", "error");
-        return;
-      }
+      if (!checkedBoxes.length) { showToast("Select at least one available item (Stock > 2).", "error"); return; }
 
       const pool = checkedBoxes.map(chk => {
         const id = chk.getAttribute("data-id");
         const base = state.items.find(x => String(x.id) === String(id));
         if (!base || Number(base.stock) <= 2) return null;
         const rateInput = document.querySelector(`.clr-rate-inp[data-id="${id}"]`);
-        const customRate = rateInput ? Math.max(1, Number(rateInput.value) || Number(base.rate)) : Number(base.rate);
-        return { ...base, rate: customRate };
+        return { ...base, rate: rateInput ? Math.max(1, Number(rateInput.value) || Number(base.rate)) : Number(base.rate) };
       }).filter(Boolean);
 
-      if (!pool.length) {
-        showToast("All selected items have Stock ≤ 2 and are blocked.", "error");
-        return;
-      }
+      if (!pool.length) { showToast("All selected items have Stock ≤ 2.", "error"); return; }
 
       const stockTracker = new Map(pool.map(it => [it.id, Number(it.stock)]));
       const rawBills = [];
-      let rem = target;
-      let guard = 0;
+      let rem = target, guard = 0;
 
       while (rem > 50 && guard < 300) {
         guard++;
         const availPool = pool.filter(it => (stockTracker.get(it.id) || 0) > 2);
         if (!availPool.length) break;
-
         const minB = Math.min(maxBill * 0.35, rem);
         const budget = rem <= maxBill ? rem : round2(minB + Math.random() * (maxBill - minB));
         const lines = buildMultiItemLines(budget, availPool, isInterState, vtype === "Sales", stockTracker);
@@ -1139,29 +1145,16 @@
         const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
         const exactTotal = round2(taxable + cgst + sgst + igst);
         const roundedTotal = Math.round(exactTotal);
-        const roundOff = round2(roundedTotal - exactTotal);
-
-        rawBills.push({ lines, taxable, cgst, sgst, igst, roundOff, total: roundedTotal });
+        rawBills.push({ lines, taxable, cgst, sgst, igst, roundOff: round2(roundedTotal - exactTotal), total: roundedTotal });
         rem = round2(rem - roundedTotal);
       }
 
-      if (!rawBills.length) {
-        showToast("Insufficient clearable stock above threshold (Stock > 2).", "error");
-        return;
-      }
+      if (!rawBills.length) { showToast("Insufficient clearable stock above threshold.", "error"); return; }
 
       const dates = buildClusteredDates(dateStart, dateEnd, rawBills.length, cluster);
       pendingClearanceBills = rawBills.map((b, idx) => {
         const vchNo = `${prefix}${String(idx + 1).padStart(3, "0")}`;
-        return {
-          id: "clr_" + Date.now() + "_" + idx,
-          voucherNo: vchNo,
-          invoiceNo: vchNo,
-          date: dates[idx],
-          type: vtype,
-          party,
-          ...b
-        };
+        return { id: "clr_" + Date.now() + "_" + idx, voucherNo: vchNo, invoiceNo: vchNo, date: dates[idx], type: vtype, party, ...b };
       });
 
       const sum = round2(pendingClearanceBills.reduce((s, b) => s + b.total, 0));
@@ -1178,7 +1171,6 @@
         </tr>
       `).join("");
       document.getElementById("clr-preview-card").classList.remove("hidden");
-      showToast(`Generated ${pendingClearanceBills.length} multi-item clearance bills.`);
     }
 
     function commitClearance() {
@@ -1186,13 +1178,7 @@
       pendingClearanceBills.forEach(b => {
         (b.lines || []).forEach(l => {
           const it = state.items.find(x => String(x.id) === String(l.itemId));
-          if (it) {
-            if (b.type === "Sales") {
-              it.stock = Math.max(0, round2(Number(it.stock) - Number(l.qty)));
-            } else {
-              it.stock = round2(Number(it.stock) + Number(l.qty));
-            }
-          }
+          if (it) it.stock = b.type === "Sales" ? Math.max(0, round2(Number(it.stock) - Number(l.qty))) : round2(Number(it.stock) + Number(l.qty));
         });
       });
       state.vouchers = [...pendingClearanceBills, ...state.vouchers];
@@ -1200,7 +1186,7 @@
       document.getElementById("clr-preview-card").classList.add("hidden");
       saveData();
       refreshAllUI();
-      showToast("Clearance bills saved and stock updated.");
+      showToast("Clearance bills saved & synced.");
     }
 
     function commitRandPreview() {
@@ -1210,39 +1196,24 @@
       document.getElementById("rand-preview-card").classList.add("hidden");
       saveData();
       refreshAllUI();
-      showToast("Randomized multi-item bills saved to Voucher Register.");
+      showToast("Randomized bills saved & synced.");
     }
 
     function buildSheetRowsForType(vType) {
       const rows = [];
-      const filtered = state.vouchers.filter(v => String(v.type).toLowerCase() === vType.toLowerCase());
-      filtered.forEach(v => {
+      state.vouchers.filter(v => String(v.type).toLowerCase() === vType.toLowerCase()).forEach(v => {
         const partyObj = state.parties.find(p => p.name === v.party) || {};
         const lines = (v.lines && v.lines.length)
           ? v.lines
           : [{ itemName: "Goods@18%", hsn: "9999", unit: "PCS", qty: 1, rate: v.taxable || 0, gstRate: 18, taxable: v.taxable || 0, cgst: v.cgst || 0, sgst: v.sgst || 0, igst: v.igst || 0, total: v.total || 0 }];
-
         lines.forEach((l, lineIdx) => {
           rows.push({
-            "Voucher No": v.voucherNo || v.invoiceNo,
-            "Invoice No": v.invoiceNo || v.voucherNo,
-            "Date": v.date,
-            "Voucher Type": v.type,
-            "Party Name": v.party,
-            "Party GSTIN": partyObj.gstin || "",
-            "Place of Supply": partyObj.state || "Assam",
-            "Item Name": l.itemName,
-            "HSN/SAC": l.hsn || "",
-            "Unit": l.unit || "PCS",
-            "Quantity": Number(l.qty || 0),
-            "Rate": Number(l.rate || 0),
-            "GST %": Number(l.gstRate || 0),
-            "Taxable Value": Number(l.taxable || 0),
-            "CGST Amount": Number(l.cgst || 0),
-            "SGST Amount": Number(l.sgst || 0),
-            "IGST Amount": Number(l.igst || 0),
-            "Round Off": lineIdx === lines.length - 1 ? Number(v.roundOff || 0) : 0,
-            "Invoice Total": Number(v.total || 0)
+            "Voucher No": v.voucherNo || v.invoiceNo, "Invoice No": v.invoiceNo || v.voucherNo, "Date": v.date, "Voucher Type": v.type,
+            "Party Name": v.party, "Party GSTIN": partyObj.gstin || "", "Place of Supply": partyObj.state || "Assam",
+            "Item Name": l.itemName, "HSN/SAC": l.hsn || "", "Unit": l.unit || "PCS", "Quantity": Number(l.qty || 0),
+            "Rate": Number(l.rate || 0), "GST %": Number(l.gstRate || 0), "Taxable Value": Number(l.taxable || 0),
+            "CGST Amount": Number(l.cgst || 0), "SGST Amount": Number(l.sgst || 0), "IGST Amount": Number(l.igst || 0),
+            "Round Off": lineIdx === lines.length - 1 ? Number(v.roundOff || 0) : 0, "Invoice Total": Number(v.total || 0)
           });
         });
       });
@@ -1250,145 +1221,76 @@
     }
 
     function exportExcel(mode = "BOTH") {
-      if (typeof XLSX === "undefined") {
-        showToast("SheetJS library still loading. Please try again in a second.", "error");
-        return;
-      }
+      if (typeof XLSX === "undefined") { showToast("SheetJS still loading.", "error"); return; }
       const wb = XLSX.utils.book_new();
-      let addedSheets = 0;
-
+      let added = 0;
       if (mode === "PURCHASE" || mode === "BOTH") {
-        const purRows = buildSheetRowsForType("Purchase");
-        if (purRows.length) {
-          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(purRows), "Vyapar_Purchase");
-          addedSheets++;
-        }
+        const r = buildSheetRowsForType("Purchase");
+        if (r.length) { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r), "Vyapar_Purchase"); added++; }
       }
       if (mode === "SALES" || mode === "BOTH") {
-        const salRows = buildSheetRowsForType("Sales");
-        if (salRows.length) {
-          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(salRows), "Vyapar_Sales");
-          addedSheets++;
-        }
+        const r = buildSheetRowsForType("Sales");
+        if (r.length) { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r), "Vyapar_Sales"); added++; }
       }
-
-      if (!addedSheets) {
-        showToast("No vouchers available to export for the selected mode.", "error");
-        return;
-      }
-
+      if (!added) { showToast("No vouchers to export.", "error"); return; }
       const safeComp = (getActiveCompanyName() || "SmartAccounts").replace(/[^a-z0-9_-]/gi, "_");
       const fileName = `${safeComp}_Vyapar_TaxOne_${mode}.xlsx`;
-      const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-      const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => {
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-      }, 150);
-      showToast(`Exported ${fileName} with multi-item rows.`);
+      a.href = url; a.download = fileName; document.body.appendChild(a); a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
+      showToast(`Exported ${fileName}.`);
     }
 
     function adjustItemStock(id, delta) {
       const idx = state.items.findIndex(x => String(x.id) === String(id));
       if (idx === -1) return;
-      const current = Number(state.items[idx].stock) || 0;
-      state.items[idx].stock = Math.max(0, round2(current + Number(delta)));
-      saveData();
-      renderMasters();
-      renderDashboard();
-      renderClearanceChecklist();
+      state.items[idx].stock = Math.max(0, round2((Number(state.items[idx].stock) || 0) + Number(delta)));
+      saveData(); renderMasters(); renderDashboard(); renderClearanceChecklist();
     }
 
     function updateItemField(id, field, rawVal, rerenderRow = false) {
       const idx = state.items.findIndex(x => String(x.id) === String(id));
       if (idx === -1) return;
-      if (field === "gst" || field === "stock" || field === "rate") {
-        state.items[idx][field] = Math.max(0, Number(rawVal) || 0);
-      } else {
-        state.items[idx][field] = String(rawVal || "").trim();
-      }
+      state.items[idx][field] = (field === "gst" || field === "stock" || field === "rate") ? Math.max(0, Number(rawVal) || 0) : String(rawVal || "").trim();
       saveData();
-      if (field === "stock" && rerenderRow) {
-        renderMasters();
-        renderClearanceChecklist();
-      } else if (field === "stock") {
-        const tr = document.getElementById("item-row-" + id);
-        const badge = document.getElementById("item-status-" + id);
-        const isLow = Number(state.items[idx].stock) <= 2;
-        if (tr) {
-          tr.className = isLow ? "bg-rose-50/70 transition-colors" : "bg-emerald-50/20 hover:bg-slate-50 transition-colors";
-        }
-        if (badge) {
-          badge.className = isLow
-            ? "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700"
-            : "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700";
-          badge.textContent = isLow ? "Low Stock" : "Available";
-        }
-      }
+      if (field === "stock" && rerenderRow) { renderMasters(); renderClearanceChecklist(); }
       renderDashboard();
     }
 
     function addItemMaster() {
       const name = (document.getElementById("item-name")?.value || "").trim();
-      if (!name) {
-        showToast("Enter Item Name.", "error");
-        return;
-      }
-      const hsn = (document.getElementById("item-hsn")?.value || "").trim();
-      const unit = (document.getElementById("item-unit")?.value || "PCS").trim();
-      const rate = Math.max(0, Number(document.getElementById("item-rate")?.value) || 0);
-      const gst = Number(document.getElementById("item-gst")?.value) || 0;
-      const stock = Math.max(0, Number(document.getElementById("item-stock")?.value) || 0);
-
-      state.items.push({ id: "it_" + Date.now(), name, hsn, unit, rate, gst, stock });
-      ["item-name", "item-hsn", "item-unit", "item-rate", "item-stock"].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = "";
+      if (!name) { showToast("Enter Item Name.", "error"); return; }
+      state.items.push({
+        id: "it_" + Date.now(), name,
+        hsn: (document.getElementById("item-hsn")?.value || "").trim(),
+        unit: (document.getElementById("item-unit")?.value || "PCS").trim(),
+        rate: Math.max(0, Number(document.getElementById("item-rate")?.value) || 0),
+        gst: Number(document.getElementById("item-gst")?.value) || 0,
+        stock: Math.max(0, Number(document.getElementById("item-stock")?.value) || 0)
       });
-      saveData();
-      refreshAllUI();
-      showToast(`Added "${name}".`);
+      ["item-name", "item-hsn", "item-unit", "item-rate", "item-stock"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      saveData(); refreshAllUI(); showToast(`Added "${name}".`);
     }
 
     function deleteItemMaster(id) {
-      const targetItem = state.items.find(x => String(x.id) === String(id));
-      const itemName = targetItem ? targetItem.name : "this item";
-      askConfirmDelete(
-        `Are you sure you want to delete item "${itemName}" from Masters?`,
-        () => {
-          state.items = state.items.filter(x => String(x.id) !== String(id));
-          saveData();
-          refreshAllUI();
-          showToast("Item deleted.");
-        }
-      );
+      const target = state.items.find(x => String(x.id) === String(id));
+      askConfirmDelete(`Delete item "${target ? target.name : "this item"}"?`, () => {
+        state.items = state.items.filter(x => String(x.id) !== String(id));
+        saveData(); refreshAllUI(); showToast("Item deleted.");
+      });
     }
 
     function downloadSampleItemsExcel() {
-      const sample = [
-        { "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "GST %": 28, "Stock": 150, "Rate": 395 },
-        { "Item Name": "TMT Steel Bar 12mm", "HSN": "7214", "Unit": "KG", "GST %": 18, "Stock": 500, "Rate": 62 },
-        { "Item Name": "PVC Pipe 2 Inch", "HSN": "3917", "Unit": "PCS", "GST %": 18, "Stock": 85, "Rate": 240 }
-      ];
-      if (typeof XLSX !== "undefined") {
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items_Sample");
-        const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
-        const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = "SmartAccounts_Items_Sample.xlsx";
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
-      }
+      if (typeof XLSX === "undefined") return;
+      const sample = [{ "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "GST %": 28, "Stock": 150, "Rate": 395 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items_Sample");
+      const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "SmartAccounts_Items_Sample.xlsx"; document.body.appendChild(a); a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
     }
 
     function uploadItemsExcel(evt) {
@@ -1398,15 +1300,13 @@
       reader.onload = e => {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-          const sheet = wb.Sheets[wb.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
           let added = 0;
           rows.forEach((r, idx) => {
             const name = String(r["Item Name"] || r["Name"] || r["Item"] || "").trim();
             if (!name) return;
             state.items.push({
-              id: "it_imp_" + Date.now() + "_" + idx,
-              name,
+              id: "it_imp_" + Date.now() + "_" + idx, name,
               hsn: String(r["HSN"] || r["HSN/SAC"] || "").trim(),
               unit: String(r["Unit"] || "PCS").trim(),
               gst: Number(r["GST %"] || r["GST"] || 18) || 0,
@@ -1415,12 +1315,8 @@
             });
             added++;
           });
-          saveData();
-          refreshAllUI();
-          showToast(`Imported ${added} item(s).`);
-        } catch (err) {
-          showToast("Failed to read Excel file.", "error");
-        }
+          saveData(); refreshAllUI(); showToast(`Imported ${added} item(s).`);
+        } catch { showToast("Failed to read Excel file.", "error"); }
         evt.target.value = "";
       };
       reader.readAsArrayBuffer(file);
@@ -1431,22 +1327,14 @@
       if (itemTbody) {
         itemTbody.innerHTML = state.items.map(it => {
           const isLow = Number(it.stock) <= 2;
-          const rowCls = isLow ? "bg-rose-50/70 transition-colors" : "bg-emerald-50/20 hover:bg-slate-50 transition-colors";
-          const badgeCls = isLow
-            ? "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700"
-            : "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700";
           return `
-            <tr id="item-row-${escHtml(it.id)}" class="${rowCls}">
+            <tr class="${isLow ? "bg-rose-50/70" : "bg-emerald-50/20 hover:bg-slate-50"}">
               <td class="px-3 py-2">
                 <input type="text" value="${escHtml(it.name)}" onchange="updateItemField('${escHtml(it.id)}','name',this.value)" class="w-full min-w-[160px] px-2 py-1 rounded border border-slate-200 bg-white text-xs font-medium" />
-                <span id="item-status-${escHtml(it.id)}" class="mt-1 ${badgeCls}">${isLow ? "Low Stock" : "Available"}</span>
+                <span class="mt-1 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${isLow ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}">${isLow ? "Low Stock" : "Available"}</span>
               </td>
-              <td class="px-3 py-2">
-                <input type="text" value="${escHtml(it.hsn || "")}" onchange="updateItemField('${escHtml(it.id)}','hsn',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-xs" />
-              </td>
-              <td class="px-3 py-2">
-                <input type="text" value="${escHtml(it.unit || "PCS")}" onchange="updateItemField('${escHtml(it.id)}','unit',this.value)" class="w-16 px-2 py-1 rounded border border-slate-200 bg-white text-xs" />
-              </td>
+              <td class="px-3 py-2"><input type="text" value="${escHtml(it.hsn || "")}" onchange="updateItemField('${escHtml(it.id)}','hsn',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-xs" /></td>
+              <td class="px-3 py-2"><input type="text" value="${escHtml(it.unit || "PCS")}" onchange="updateItemField('${escHtml(it.id)}','unit',this.value)" class="w-16 px-2 py-1 rounded border border-slate-200 bg-white text-xs" /></td>
               <td class="px-3 py-2 text-center">
                 <select onchange="updateItemField('${escHtml(it.id)}','gst',this.value)" class="px-2 py-1 rounded border border-slate-200 bg-white text-xs">
                   ${[0, 5, 12, 18, 28].map(r => `<option value="${r}" ${Number(it.gst) === r ? "selected" : ""}>${r}%</option>`).join("")}
@@ -1454,17 +1342,13 @@
               </td>
               <td class="px-3 py-2 text-right">
                 <div class="inline-flex items-center justify-end gap-1">
-                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', -10)" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">-10</button>
-                  <input type="number" step="any" value="${Number(it.stock) || 0}" oninput="updateItemField('${escHtml(it.id)}','stock',this.value,false)" onchange="updateItemField('${escHtml(it.id)}','stock',this.value,true)" class="w-20 px-2 py-1 rounded border border-slate-300 bg-white text-right text-xs font-bold tabular-nums" />
-                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', 10)" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">+10</button>
+                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', -10)" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-bold">-10</button>
+                  <input type="number" step="any" value="${Number(it.stock) || 0}" onchange="updateItemField('${escHtml(it.id)}','stock',this.value,true)" class="w-20 px-2 py-1 rounded border border-slate-300 bg-white text-right text-xs font-bold tabular-nums" />
+                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', 10)" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-bold">+10</button>
                 </div>
               </td>
-              <td class="px-3 py-2 text-right">
-                <input type="number" step="any" value="${Number(it.rate) || 0}" onchange="updateItemField('${escHtml(it.id)}','rate',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-right text-xs tabular-nums" />
-              </td>
-              <td class="px-3 py-2 text-center">
-                <button type="button" onclick="deleteItemMaster('${escHtml(it.id)}')" class="text-rose-600 hover:text-rose-800 px-2 py-1"><i class="fa-solid fa-trash"></i></button>
-              </td>
+              <td class="px-3 py-2 text-right"><input type="number" step="any" value="${Number(it.rate) || 0}" onchange="updateItemField('${escHtml(it.id)}','rate',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-right text-xs tabular-nums" /></td>
+              <td class="px-3 py-2 text-center"><button type="button" onclick="deleteItemMaster('${escHtml(it.id)}')" class="text-rose-600 hover:text-rose-800 px-2 py-1"><i class="fa-solid fa-trash"></i></button></td>
             </tr>
           `;
         }).join("");
@@ -1485,51 +1369,28 @@
 
     function addPartyMaster() {
       const name = (document.getElementById("party-name")?.value || "").trim();
-      if (!name) {
-        showToast("Enter Party / Ledger name.", "error");
-        return;
-      }
+      if (!name) { showToast("Enter Party / Ledger name.", "error"); return; }
       state.parties.push({
-        id: "p_" + Date.now(),
-        name,
+        id: "p_" + Date.now(), name,
         group: document.getElementById("party-group")?.value || "Sundry Debtors",
         gstin: (document.getElementById("party-gstin")?.value || "").trim().toUpperCase(),
         state: (document.getElementById("party-state")?.value || "Assam").trim()
       });
-      document.getElementById("party-name").value = "";
-      document.getElementById("party-gstin").value = "";
-      saveData();
-      refreshAllUI();
-      showToast(`Added ledger "${name}".`);
+      document.getElementById("party-name").value = ""; document.getElementById("party-gstin").value = "";
+      saveData(); refreshAllUI(); showToast(`Added ledger "${name}".`);
     }
 
     function deletePartyMaster(id) {
-      const targetParty = state.parties.find(p => String(p.id) === String(id));
-      const partyName = targetParty ? targetParty.name : "this party";
-      askConfirmDelete(
-        `Are you sure you want to delete ledger "${partyName}"?`,
-        () => {
-          state.parties = state.parties.filter(p => String(p.id) !== String(id));
-          saveData();
-          refreshAllUI();
-          showToast("Ledger deleted.");
-        }
-      );
+      const target = state.parties.find(p => String(p.id) === String(id));
+      askConfirmDelete(`Delete ledger "${target ? target.name : "this party"}"?`, () => {
+        state.parties = state.parties.filter(p => String(p.id) !== String(id));
+        saveData(); refreshAllUI(); showToast("Ledger deleted.");
+      });
     }
 
     function renderTaxPage() {
-      const map = {
-        "tax-cgst": state.taxConfig.cgst,
-        "tax-sgst": state.taxConfig.sgst,
-        "tax-igst": state.taxConfig.igst,
-        "tax-round": state.taxConfig.round,
-        "tax-sales": state.taxConfig.sales,
-        "tax-purchase": state.taxConfig.purchase
-      };
-      Object.entries(map).forEach(([id, val]) => {
-        const el = document.getElementById(id);
-        if (el) el.value = val || "";
-      });
+      const map = { "tax-cgst": state.taxConfig.cgst, "tax-sgst": state.taxConfig.sgst, "tax-igst": state.taxConfig.igst, "tax-round": state.taxConfig.round, "tax-sales": state.taxConfig.sales, "tax-purchase": state.taxConfig.purchase };
+      Object.entries(map).forEach(([id, val]) => { const el = document.getElementById(id); if (el) el.value = val || ""; });
     }
 
     function saveTaxConfig() {
@@ -1541,17 +1402,13 @@
         sales: document.getElementById("tax-sales")?.value || "GST Sales",
         purchase: document.getElementById("tax-purchase")?.value || "GST Purchase"
       };
-      saveData();
-      showToast("Tax ledgers saved.");
+      saveData(); showToast("Tax ledgers saved.");
     }
 
     function buildMultiItemLines(billBudget, pool, isInterState, strictStock = false, remainingStockMap = null) {
-      // ~94-95% of bills get 2-4 distinct items; ~5-6% get 1 item
       const wantSingle = Math.random() < 0.055 || pool.length === 1;
       const desiredCount = wantSingle ? 1 : Math.min(pool.length, 2 + Math.floor(Math.random() * 3));
-      const shuffled = [...pool].sort(() => Math.random() - 0.5);
-      const picked = shuffled.slice(0, desiredCount);
-
+      const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, desiredCount);
       const lines = [];
       let remainingBudget = billBudget;
 
@@ -1560,51 +1417,28 @@
         const gstRate = Number(it.gst) || 0;
         const unitRate = Math.max(1, Number(it.rate) || 100);
         const unitGross = unitRate * (1 + gstRate / 100);
-
-        let maxAllowedQty = Infinity;
+        let qty = Math.max(1, Math.round(share / unitGross));
         if (strictStock && remainingStockMap) {
           const avail = remainingStockMap.get(it.id) ?? Number(it.stock);
-          maxAllowedQty = Math.max(0, Math.floor(avail - 2));
+          qty = Math.min(qty, Math.max(0, Math.floor(avail - 2)));
+          if (qty <= 0) return;
+          remainingStockMap.set(it.id, avail - qty);
         }
-
-        let qty = Math.max(1, Math.round(share / unitGross));
-        if (strictStock && qty > maxAllowedQty) qty = maxAllowedQty;
-        if (qty <= 0) return;
-
-        if (strictStock && remainingStockMap) {
-          remainingStockMap.set(it.id, (remainingStockMap.get(it.id) ?? Number(it.stock)) - qty);
-        }
-
         const taxable = round2(qty * unitRate);
         const gstAmt = round2(taxable * (gstRate / 100));
         const cgst = isInterState ? 0 : round2(gstAmt / 2);
         const sgst = isInterState ? 0 : round2(gstAmt - cgst);
         const igst = isInterState ? gstAmt : 0;
         const lineGross = round2(taxable + cgst + sgst + igst);
-
         remainingBudget = Math.max(0, remainingBudget - lineGross);
-        lines.push({
-          itemId: it.id,
-          itemName: it.name,
-          hsn: it.hsn || "",
-          unit: it.unit || "PCS",
-          qty,
-          rate: unitRate,
-          gstRate,
-          taxable,
-          cgst,
-          sgst,
-          igst,
-          total: lineGross
-        });
+        lines.push({ itemId: it.id, itemName: it.name, hsn: it.hsn || "", unit: it.unit || "PCS", qty, rate: unitRate, gstRate, taxable, cgst, sgst, igst, total: lineGross });
       });
-
       return lines;
     }
 
     function generateRandomizedBills() {
       const prefix = (document.getElementById("rand-vch-prefix")?.value || "SA/").trim();
-      let startNum = parseInt(document.getElementById("rand-vch-num")?.value, 10) || 101;
+      const startNum = parseInt(document.getElementById("rand-vch-num")?.value, 10) || 101;
       const target = Math.max(100, Number(document.getElementById("rand-target")?.value) || 150000);
       const minBill = Math.max(100, Number(document.getElementById("rand-min")?.value) || 2000);
       const maxBill = Math.max(minBill, Number(document.getElementById("rand-max")?.value) || 9900);
@@ -1613,22 +1447,14 @@
       const dateEnd = document.getElementById("rand-date-end")?.value || "30/04/2026";
       const cluster = !!document.getElementById("rand-cluster-dates")?.checked;
       const selItemVal = document.getElementById("rand-item")?.value || "__MULTI_MIX__";
-
-      const pool = selItemVal === "__MULTI_MIX__"
-        ? (state.items.length ? state.items : [{ id: "def", name: "Goods@18%", hsn: "9999", unit: "PCS", rate: 500, gst: 18, stock: 100 }])
-        : state.items.filter(x => String(x.id) === String(selItemVal));
+      const pool = selItemVal === "__MULTI_MIX__" ? state.items : state.items.filter(x => String(x.id) === String(selItemVal));
 
       const billTargets = [];
       let rem = target;
       while (rem > 0.5) {
-        if (rem <= maxBill) {
-          billTargets.push(round2(rem));
-          rem = 0;
-        } else {
-          const amt = round2(minBill + Math.random() * (maxBill - minBill));
-          billTargets.push(amt);
-          rem = round2(rem - amt);
-        }
+        const amt = rem <= maxBill ? rem : round2(minBill + Math.random() * (maxBill - minBill));
+        billTargets.push(round2(amt));
+        rem = round2(rem - amt);
       }
 
       const dates = buildClusteredDates(dateStart, dateEnd, billTargets.length, cluster);
@@ -1641,23 +1467,7 @@
         const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
         const exactTotal = round2(taxable + cgst + sgst + igst);
         const roundedTotal = Math.round(exactTotal);
-        const roundOff = round2(roundedTotal - exactTotal);
-
-        return {
-          id: "v_" + Date.now() + "_" + idx,
-          voucherNo: vchNo,
-          invoiceNo: vchNo,
-          date: dates[idx],
-          type: "Sales",
-          party,
-          lines,
-          taxable,
-          cgst,
-          sgst,
-          igst,
-          roundOff,
-          total: roundedTotal
-        };
+        return { id: "v_" + Date.now() + "_" + idx, voucherNo: vchNo, invoiceNo: vchNo, date: dates[idx], type: "Sales", party, lines, taxable, cgst, sgst, igst, roundOff: round2(roundedTotal - exactTotal), total: roundedTotal };
       });
 
       const sum = round2(pendingRandBills.reduce((s, b) => s + b.total, 0));
@@ -1677,16 +1487,12 @@
     }
 
     function runMultiSplitPreset() {
-      const targetEl = document.getElementById("rand-target");
-      const minEl = document.getElementById("rand-min");
-      const maxEl = document.getElementById("rand-max");
-      const itemEl = document.getElementById("rand-item");
-      if (targetEl) targetEl.value = 500000;
-      if (minEl) minEl.value = 3500;
-      if (maxEl) maxEl.value = 9900;
-      if (itemEl) itemEl.value = "__MULTI_MIX__";
+      document.getElementById("rand-target").value = 500000;
+      document.getElementById("rand-min").value = 3500;
+      document.getElementById("rand-max").value = 9900;
+      document.getElementById("rand-item").value = "__MULTI_MIX__";
       generateRandomizedBills();
-      showToast("₹5,00,000 split into multi-item bills (2–4 items/invoice, ~5% single-item).");
+      showToast("₹5,00,000 split into multi-item bills.");
     }
 
     function renderRegister() {
@@ -1694,25 +1500,16 @@
       if (!tbody) return;
       const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
       const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
-
       const filtered = state.vouchers.filter(v => {
         if (typeFilter !== "ALL" && String(v.type).toLowerCase() !== typeFilter.toLowerCase()) return false;
         if (!q) return true;
         const itemStr = (v.lines || []).map(l => l.itemName).join(" ").toLowerCase();
-        return (
-          String(v.invoiceNo || "").toLowerCase().includes(q) ||
-          String(v.voucherNo || "").toLowerCase().includes(q) ||
-          String(v.party || "").toLowerCase().includes(q) ||
-          itemStr.includes(q)
-        );
+        return String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q) || itemStr.includes(q);
       });
-
       tbody.innerHTML = filtered.length
         ? filtered.map(v => {
             const gst = round2((v.cgst || 0) + (v.sgst || 0) + (v.igst || 0));
-            const itemsSummary = (v.lines || []).length
-              ? v.lines.map(l => `<span class="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] mr-1 mb-0.5">${escHtml(l.itemName)} ×${l.qty}</span>`).join("")
-              : "-";
+            const itemsSummary = (v.lines || []).map(l => `<span class="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] mr-1 mb-0.5">${escHtml(l.itemName)} ×${l.qty}</span>`).join("") || "-";
             return `
               <tr class="hover:bg-slate-50">
                 <td class="px-4 py-2 font-semibold text-slate-900">${escHtml(v.invoiceNo)}</td>
@@ -1723,22 +1520,14 @@
                 <td class="px-4 py-2 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
                 <td class="px-4 py-2 text-right">${gst.toFixed(2)}</td>
                 <td class="px-4 py-2 text-right font-semibold">${Number(v.total || 0).toFixed(2)}</td>
-                <td class="px-4 py-2 text-center">
-                  <button type="button" onclick="deleteSingleVoucher('${escHtml(v.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button>
-                </td>
+                <td class="px-4 py-2 text-center"><button type="button" onclick="deleteSingleVoucher('${escHtml(v.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button></td>
               </tr>
             `;
           }).join("")
         : `<tr><td colspan="9" class="px-4 py-8 text-center text-xs text-slate-400">No vouchers found.</td></tr>`;
     }
 
-    function deleteSingleVoucher(id) {
-      state.vouchers = state.vouchers.filter(v => String(v.id) !== String(id));
-      saveData();
-      refreshAllUI();
-      showToast("Bill deleted.");
-    }
-
+    function deleteSingleVoucher(id) { state.vouchers = state.vouchers.filter(v => String(v.id) !== String(id)); saveData(); refreshAllUI(); showToast("Bill deleted."); }
     function deleteFilteredVouchers() {
       const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
       const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
@@ -1749,22 +1538,12 @@
         const matchQ = !q || String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q) || itemStr.includes(q);
         return !(matchType && matchQ);
       });
-      const removed = before - state.vouchers.length;
-      saveData();
-      refreshAllUI();
-      showToast(`Deleted ${removed} filtered bill(s).`);
+      saveData(); refreshAllUI(); showToast(`Deleted ${before - state.vouchers.length} filtered bill(s).`);
     }
-
     function deleteAllVouchers() {
       const count = state.vouchers.length;
-      if (!count) {
-        showToast("No bills to delete.");
-        return;
-      }
-      state.vouchers = [];
-      saveData();
-      refreshAllUI();
-      showToast(`Deleted all ${count} bills from register.`);
+      if (!count) { showToast("No bills to delete."); return; }
+      state.vouchers = []; saveData(); refreshAllUI(); showToast(`Deleted all ${count} bills.`);
     }
 
     function importGstr2aFile(evt) {
@@ -1786,25 +1565,16 @@
             const sgst = round2(Number(r["SGST"] || r["SGST Amount"] || 0) || 0);
             const igst = round2(Number(r["IGST"] || r["IGST Amount"] || 0) || 0);
             const total = round2(Number(r["Invoice Value"] || r["Total"] || (taxable + cgst + sgst + igst)) || 0);
-            const date = String(r["Invoice Date"] || r["Date"] || "01/04/2026").trim();
             state.vouchers.unshift({
-              id: "g2a_" + Date.now() + "_" + idx,
-              voucherNo: invNo,
-              invoiceNo: invNo,
-              date,
-              type: "Purchase",
-              party,
+              id: "g2a_" + Date.now() + "_" + idx, voucherNo: invNo, invoiceNo: invNo,
+              date: String(r["Invoice Date"] || r["Date"] || "01/04/2026").trim(), type: "Purchase", party,
               lines: [{ itemName: "Purchase Goods", hsn: "9999", unit: "PCS", qty: 1, rate: taxable, gstRate: 18, taxable, cgst, sgst, igst, total }],
               taxable, cgst, sgst, igst, roundOff: 0, total
             });
             imported++;
           });
-          saveData();
-          refreshAllUI();
-          showToast(`Imported ${imported} Purchase bill(s) from "${sheetName}".`);
-        } catch {
-          showToast("Could not parse GSTR-2A file.", "error");
-        }
+          saveData(); refreshAllUI(); showToast(`Imported ${imported} Purchase bill(s).`);
+        } catch { showToast("Could not parse GSTR-2A file.", "error"); }
         evt.target.value = "";
       };
       reader.readAsArrayBuffer(file);
@@ -1822,44 +1592,28 @@
       if (!document.getElementById("tally-xml-output").value) generateTallyXml();
       const blob = new Blob([document.getElementById("tally-xml-output").value], { type: "application/xml" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `${getActiveCompanyName().replace(/[^a-z0-9_-]/gi, "_")}_Tally.xml`;
-      document.body.appendChild(a);
-      a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `${getActiveCompanyName().replace(/[^a-z0-9_-]/gi, "_")}_Tally.xml`;
+      document.body.appendChild(a); a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
     }
 
     function resetSampleData() {
-      askConfirmDelete(
-        `Are you sure you want to reset demo data for "${getActiveCompanyName()}"? Current items, parties, and bills in this company will be overwritten.`,
-        () => {
-          state = {
-            items: cloneDefault(DEFAULT_ITEMS),
-            parties: cloneDefault(DEFAULT_PARTIES),
-            vouchers: [],
-            taxConfig: { ...DEFAULT_TAX }
-          };
-          saveData();
-          refreshAllUI();
-          showToast("Demo data reset for active company.");
-        },
-        "Reset Demo Data",
-        "Yes, Reset"
-      );
+      askConfirmDelete(`Reset demo data for "${getActiveCompanyName()}"?`, () => {
+        state = { items: cloneDefault(DEFAULT_ITEMS), parties: cloneDefault(DEFAULT_PARTIES), vouchers: [], taxConfig: { ...DEFAULT_TAX } };
+        saveData(); refreshAllUI(); showToast("Demo data reset.");
+      }, "Reset Demo Data", "Yes, Reset");
     }
 
     document.addEventListener("keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        saveData();
-        showToast("Saved to browser storage.");
+        e.preventDefault(); saveData(); pushToCloudDebounced(true); showToast("Saved & syncing.");
       }
     });
 
     document.addEventListener("DOMContentLoaded", () => {
       initCompaniesAndLoad();
       refreshAllUI();
+      pullFromCloud(activeCompanyId, false);
     });
   </script>
 </body>
