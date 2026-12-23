@@ -1,0 +1,1866 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Accounts Pro</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script>
+    if (typeof XLSX === "undefined") {
+      const s = document.createElement("script");
+      s.src = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+      document.head.appendChild(s);
+    }
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    body { font-family: "Inter", system-ui, -apple-system, sans-serif; background-color: #f1f5f9; color: #0f172a; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: #f1f5f9; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    .fade-in { animation: fadeIn 0.16s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-100 text-slate-900 antialiased">
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+  <!-- Top Bar -->
+  <header class="sticky top-0 z-40 border-b border-blue-900 bg-[#1a4388] text-white shadow-md">
+    <div class="mx-auto flex max-w-[1680px] flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-5">
+      <div class="flex items-center gap-3 min-w-0">
+        <button type="button" onclick="toggleSidebar()" title="Toggle Navigation" class="rounded-lg border border-white/25 bg-white/10 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-white/20 lg:hidden">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f4c430] text-[#112e63] font-extrabold text-sm shadow-sm">
+          SA
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">Smart Accounts Pro</h1>
+            <span class="rounded bg-white/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200 border border-white/20 whitespace-nowrap">
+              FY: 1-Apr-26 to 31-Mar-27
+            </span>
+          </div>
+          <p class="text-[10px] tracking-wide uppercase text-blue-200 truncate">
+            Offline Accounting &amp; GST Suite • Voucher No. = Invoice No. • Created by Rounak
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <button type="button" onclick="toggleCompanyDrawer()" class="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 flex items-center gap-1.5">
+          <span class="h-2 w-2 rounded-full bg-[#f4c430]"></span>
+          <span id="header-company-name" class="max-w-[140px] truncate">Default Company</span>
+          <i class="fa-solid fa-chevron-down text-[10px] text-blue-200"></i>
+        </button>
+        <button type="button" onclick="saveData(); showToast('Saved to browser storage.');" class="rounded-lg border border-amber-300/60 bg-amber-400/20 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-400/30">
+          Save (Ctrl+S)
+        </button>
+        <button type="button" onclick="exportExcel('BOTH')" class="rounded-lg bg-[#f4c430] px-3.5 py-1.5 text-xs font-bold text-[#112e63] shadow-sm hover:bg-amber-300">
+          Export Both (.xlsx)
+        </button>
+        <button type="button" onclick="exportExcel('PURCHASE')" class="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500">
+          Export Purchase
+        </button>
+        <button type="button" onclick="exportExcel('SALES')" class="rounded-lg border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20">
+          Export Sales
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Backdrop -->
+  <div id="sidebar-backdrop" onclick="toggleSidebar()" class="fixed inset-0 top-16 bg-slate-950/50 z-30 hidden lg:hidden"></div>
+
+  <div class="mx-auto flex w-full max-w-[1680px] flex-1">
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-[62px] sm:top-[64px] left-0 z-30 h-[calc(100vh-62px)] sm:h-[calc(100vh-64px)] w-64 bg-white border-r border-slate-200 flex flex-col transition-transform duration-200 -translate-x-full lg:translate-x-0 shrink-0 shadow-lg lg:shadow-none">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Gateway Menu</span>
+        <span class="text-[10px] font-semibold text-emerald-600">OFFLINE</span>
+      </div>
+      <nav class="flex-1 overflow-y-auto px-3 py-3 space-y-1">
+        <p class="px-2 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1a4388]">Overview</p>
+        <button type="button" onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#f4c430] text-[#112e63]">
+          <i class="fa-solid fa-chart-line w-4 text-center"></i> Dashboard
+        </button>
+
+        <p class="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1a4388]">Operations</p>
+        <button type="button" onclick="switchTab('clearance')" data-tab="clearance" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-boxes-stacked w-4 text-center"></i> Smart Stock Clearance
+        </button>
+        <button type="button" onclick="switchTab('randomizer')" data-tab="randomizer" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-wand-magic-sparkles w-4 text-center"></i> Entry Randomizer
+        </button>
+
+        <p class="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1a4388]">Masters &amp; Tax</p>
+        <button type="button" onclick="switchTab('items')" data-tab="items" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-box-open w-4 text-center"></i> Masters: Items
+        </button>
+        <button type="button" onclick="switchTab('parties')" data-tab="parties" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-users w-4 text-center"></i> Masters: Parties &amp; Ledgers
+        </button>
+        <button type="button" onclick="switchTab('taxes')" data-tab="taxes" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-percent w-4 text-center"></i> Tax &amp; Ledger Setup
+        </button>
+
+        <p class="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1a4388]">Books &amp; Import</p>
+        <button type="button" onclick="switchTab('register')" data-tab="register" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-book w-4 text-center"></i> Voucher Register
+        </button>
+        <button type="button" onclick="switchTab('gstr2a')" data-tab="gstr2a" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-file-import w-4 text-center"></i> GSTR-2A Purchase Importer
+        </button>
+        <button type="button" onclick="switchTab('connector')" data-tab="connector" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-plug-circle-bolt w-4 text-center"></i> Tally XML &amp; Export
+        </button>
+      </nav>
+      <div class="p-3 border-t border-slate-200 space-y-2">
+        <button type="button" onclick="resetSampleData()" class="w-full py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">
+          Reset Demo Data
+        </button>
+        <p class="text-center text-[10px] font-semibold text-slate-500">Created by Rounak</p>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+      <div class="px-4 pt-3 sm:px-6 flex items-center justify-between gap-2">
+        <div>
+          <h2 id="page-title" class="text-base sm:text-lg font-bold text-slate-900">Dashboard</h2>
+          <p id="page-subtitle" class="text-xs text-slate-500">Enterprise accounting overview &amp; voucher activity</p>
+        </div>
+        <span id="header-low-stock-badge" onclick="switchTab('items')" class="hidden items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer">
+          <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> <span id="header-low-stock-count">0</span> Low Stock
+        </span>
+      </div>
+
+      <main class="flex-1 p-4 sm:p-6 max-w-[1440px] w-full mx-auto space-y-6">
+        <!-- 1. DASHBOARD -->
+        <section id="view-dashboard" class="fade-in space-y-5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">Total Vouchers</p>
+              <p id="kpi-vouchers" class="text-2xl font-bold text-slate-900 tabular-nums mt-2">0</p>
+              <p class="text-xs text-slate-500 mt-1"><span id="kpi-sales-count">0</span> Sales • <span id="kpi-purchase-count">0</span> Purchase</p>
+            </div>
+            <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm">
+              <p class="text-xs font-medium text-slate-500">Gross Invoice Value</p>
+              <p id="kpi-total-value" class="text-2xl font-bold text-slate-900 tabular-nums mt-2">₹0.00</p>
+              <p class="text-xs text-emerald-700 font-medium mt-1 tabular-nums">GST: <span id="kpi-total-gst">₹0.00</span></p>
+            </div>
+            <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm cursor-pointer hover:border-rose-300" onclick="switchTab('items')">
+              <p class="text-xs font-medium text-slate-500">Low Stock Guard (≤ 2)</p>
+              <p id="kpi-low-stock" class="text-2xl font-bold text-rose-600 tabular-nums mt-2">0</p>
+              <p class="text-xs text-slate-500 mt-1">Blocked from stock clearance</p>
+            </div>
+            <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm cursor-pointer hover:border-indigo-300" onclick="switchTab('parties')">
+              <p class="text-xs font-medium text-slate-500">Active Ledgers &amp; Items</p>
+              <p id="kpi-parties" class="text-2xl font-bold text-slate-900 tabular-nums mt-2">0</p>
+              <p class="text-xs text-slate-500 mt-1"><span id="kpi-items">0</span> Inventory Items</p>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 class="text-sm font-bold text-slate-900">Recent Vouchers</h3>
+              <div class="flex items-center gap-2">
+                <input id="dash-search" type="text" oninput="renderDashboard()" placeholder="Search voucher/invoice, party..." class="w-60 px-3 py-1.5 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="button" onclick="switchTab('register')" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">View All</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2.5">Voucher / Inv No.</th>
+                    <th class="px-4 py-2.5">Date</th>
+                    <th class="px-4 py-2.5">Type</th>
+                    <th class="px-4 py-2.5">Party</th>
+                    <th class="px-4 py-2.5 text-right">Taxable</th>
+                    <th class="px-4 py-2.5 text-right">GST</th>
+                    <th class="px-4 py-2.5 text-right">R/Off</th>
+                    <th class="px-4 py-2.5 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="dashboard-recent-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. TWO-STEP STOCK CLEARANCE -->
+        <section id="view-clearance" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex items-center justify-between flex-wrap gap-3">
+            <div class="flex items-center gap-3 text-xs font-semibold">
+              <button type="button" onclick="goClearanceStep(1)" id="clr-step1-pill" class="px-3 py-1.5 rounded-lg bg-indigo-600 text-white">1. Clearance Parameters</button>
+              <i class="fa-solid fa-chevron-right text-slate-300 text-[10px]"></i>
+              <button type="button" onclick="goClearanceStep(2)" id="clr-step2-pill" class="px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600">2. Select Items &amp; Edit Rates</button>
+            </div>
+            <span class="text-xs text-slate-500">Multi-item bills (~95% 2–4 items/bill) • Stock ≤ 2 blocked</span>
+          </div>
+
+          <div id="clr-step-1" class="bg-white rounded-xl p-5 sm:p-6 border border-slate-200 shadow-sm space-y-5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice / Voucher Prefix</label>
+                <input id="clr-prefix" type="text" value="CLR-" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Target Clearance Amount (₹)</label>
+                <input id="clr-target" type="number" value="150000" min="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Max Bill Limit (₹)</label>
+                <input id="clr-max" type="number" value="25000" min="500" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm tabular-nums outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Account Ledger</label>
+                <select id="clr-party" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white outline-none"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Voucher Type</label>
+                <select id="clr-vtype" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white outline-none">
+                  <option value="Sales">Sales</option>
+                  <option value="Purchase">Purchase</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Date Start (DD/MM/YYYY)</label>
+                <input id="clr-date-start" type="text" value="01/04/2026" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Date End (DD/MM/YYYY)</label>
+                <input id="clr-date-end" type="text" value="30/04/2026" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+              </div>
+              <div class="flex flex-col justify-end gap-1.5 text-xs">
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="clr-cluster-dates" type="checkbox" checked class="rounded text-indigo-600" /> Cluster Dates (repeat days by amt)
+                </label>
+                <label class="inline-flex items-center gap-2 cursor-pointer">
+                  <input id="clr-interstate" type="checkbox" class="rounded text-indigo-600" /> Inter-State (IGST)
+                </label>
+              </div>
+            </div>
+            <div class="flex justify-end pt-2 border-t border-slate-100">
+              <button type="button" onclick="goClearanceStep(2)" class="px-5 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                Select Items to Clear <i class="fa-solid fa-arrow-right ml-1"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="clr-step-2" class="hidden space-y-4">
+            <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
+                <div>
+                  <h3 class="text-sm font-bold text-slate-900">Step 2: Select Items &amp; Customize Rates</h3>
+                  <p class="text-xs text-slate-500">Target: <strong id="clr-step2-target" class="text-slate-900 tabular-nums">₹0</strong></p>
+                </div>
+                <input id="clr-item-search" type="text" oninput="renderClearanceChecklist()" placeholder="Search items..." class="w-60 px-3 py-1.5 rounded-lg border border-slate-300 text-xs outline-none" />
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs tabular-nums">
+                  <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-2.5 w-10 text-center">Sel</th>
+                      <th class="px-4 py-2.5">Item Name &amp; HSN</th>
+                      <th class="px-4 py-2.5 text-center">Unit / GST</th>
+                      <th class="px-4 py-2.5 text-right">Stock</th>
+                      <th class="px-4 py-2.5 text-right">Rate (₹)</th>
+                      <th class="px-4 py-2.5 text-right">Taxable Rate (₹)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="clr-checklist-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+              <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+                <button type="button" onclick="goClearanceStep(1)" class="px-4 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold">← Back</button>
+                <button type="button" onclick="runStockClearance()" class="px-5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                  Generate Clearance Entries
+                </button>
+              </div>
+            </div>
+
+            <div id="clr-preview-card" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+              <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <h4 class="text-sm font-bold text-slate-900">Clearance Preview (<span id="clr-preview-count">0</span> Bills)</h4>
+                  <p class="text-xs text-slate-500">Total: <strong id="clr-preview-sum" class="text-emerald-700 tabular-nums">₹0.00</strong></p>
+                </div>
+                <div class="flex gap-2">
+                  <button type="button" onclick="document.getElementById('clr-preview-card').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Discard</button>
+                  <button type="button" onclick="commitClearance()" class="px-4 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Save &amp; Deduct Stock</button>
+                </div>
+              </div>
+              <div class="overflow-x-auto max-h-80">
+                <table class="w-full text-left text-xs tabular-nums">
+                  <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                    <tr>
+                      <th class="px-4 py-2">Voucher / Inv No.</th>
+                      <th class="px-4 py-2">Date</th>
+                      <th class="px-4 py-2">Items in Bill</th>
+                      <th class="px-4 py-2 text-right">Qty</th>
+                      <th class="px-4 py-2 text-right">Taxable</th>
+                      <th class="px-4 py-2 text-right">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="clr-preview-tbody" class="divide-y divide-slate-100"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. ENTRY RANDOMIZER (CLUSTERED DATES + MULTI-ITEM) -->
+        <section id="view-randomizer" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Smart Entry Randomizer (Multi-Item &amp; Clustered Dates)</h3>
+                <p class="text-xs text-slate-500">Creates realistic bills with 2–4 items under the same Invoice No. (~95% multi-item, ~5% single-item). <strong>Run ₹5L Preset</strong> auto-fills ₹5,00,000 target (₹3,500–₹9,900/bill) in 1 click.</p>
+              </div>
+              <button type="button" onclick="runMultiSplitPreset()" title="1-click shortcut: sets Target ₹5,00,000, Bill Range ₹3,500–₹9,900, and Smart Multi-Item Mix" class="px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold shrink-0 hover:bg-slate-800">
+                Run ₹5L Preset
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice / Voucher Prefix &amp; Start</label>
+                <div class="flex gap-1.5">
+                  <input id="rand-vch-prefix" type="text" value="SA/" class="w-16 px-2.5 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+                  <input id="rand-vch-num" type="number" value="101" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 text-sm tabular-nums outline-none" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Target Total (₹)</label>
+                <input id="rand-target" type="number" value="150000" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm font-semibold tabular-nums outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Min / Max Bill Limit (₹)</label>
+                <div class="flex gap-1.5">
+                  <input id="rand-min" type="number" value="2000" class="w-1/2 px-2.5 py-2 rounded-lg border border-slate-300 text-sm tabular-nums outline-none" />
+                  <input id="rand-max" type="number" value="9900" class="w-1/2 px-2.5 py-2 rounded-lg border border-slate-300 text-sm tabular-nums outline-none" />
+                </div>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Party / Ledger</label>
+                <select id="rand-party" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white outline-none"></select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Start Date (DD/MM/YYYY)</label>
+                <input id="rand-date-start" type="text" value="01/04/2026" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">End Date (DD/MM/YYYY)</label>
+                <input id="rand-date-end" type="text" value="30/04/2026" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Item Mode</label>
+                <div class="space-y-1.5">
+                  <div class="relative">
+                    <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-1/2 -translate-y-1/2 text-[11px] text-slate-400"></i>
+                    <input id="rand-item-search" type="text" oninput="filterRandomizerItems()" placeholder="Search thousands of items..." class="w-full pl-7 pr-2.5 py-1.5 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-indigo-500" />
+                  </div>
+                  <select id="rand-item" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm bg-white outline-none"></select>
+                </div>
+              </div>
+              <div class="flex flex-col justify-end gap-2">
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input id="rand-cluster-dates" type="checkbox" checked class="rounded text-indigo-600" /> Cluster Dates (repeat days)
+                </label>
+                <button type="button" onclick="generateRandomizedBills()" class="w-full py-2 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                  Generate Bills
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="rand-preview-card" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-900">Randomizer Preview (<span id="rand-preview-count">0</span> Bills)</h4>
+                <p class="text-xs text-slate-500">Exact Sum: <strong id="rand-preview-sum" class="text-emerald-700 tabular-nums">₹0.00</strong></p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="document.getElementById('rand-preview-card').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Discard</button>
+                <button type="button" onclick="commitRandPreview()" class="px-4 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Save All to Register</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-80">
+              <table class="w-full text-left text-xs tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2">Voucher / Inv No.</th>
+                    <th class="px-4 py-2">Date</th>
+                    <th class="px-4 py-2">Party</th>
+                    <th class="px-4 py-2">Items in Invoice</th>
+                    <th class="px-4 py-2 text-right">Taxable</th>
+                    <th class="px-4 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="rand-preview-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. MASTERS: ITEMS -->
+        <section id="view-items" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="text-sm font-bold text-slate-900">Inventory Items Master (Inline Edit &amp; Excel Import)</h3>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" onclick="downloadSampleItemsExcel()" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100">
+                  <i class="fa-solid fa-download mr-1"></i> Sample Excel (.xlsx)
+                </button>
+                <label class="px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100 cursor-pointer">
+                  <i class="fa-solid fa-upload mr-1"></i> Upload Items (.xlsx/.csv)
+                  <input type="file" accept=".xlsx,.xls,.csv" onchange="uploadItemsExcel(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
+              <input id="item-name" type="text" placeholder="Item Name *" class="lg:col-span-2 px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+              <input id="item-hsn" type="text" placeholder="HSN" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+              <input id="item-unit" type="text" placeholder="Unit" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+              <input id="item-rate" type="number" placeholder="Std Rate ₹" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+              <select id="item-gst" class="px-2 py-2 rounded-lg border border-slate-300 text-xs bg-white outline-none">
+                <option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18" selected>18%</option><option value="28">28%</option>
+              </select>
+              <div class="flex gap-1.5">
+                <input id="item-stock" type="number" placeholder="Stock" class="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+                <button type="button" onclick="addItemMaster()" class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold"><i class="fa-solid fa-plus"></i></button>
+              </div>
+            </div>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left text-xs tabular-nums">
+              <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-3 py-2.5">Item &amp; Status</th><th class="px-3 py-2.5">HSN</th><th class="px-3 py-2.5">Unit</th>
+                  <th class="px-3 py-2.5 text-center">GST %</th><th class="px-3 py-2.5 text-right">Stock (-10 / +10)</th>
+                  <th class="px-3 py-2.5 text-right">Rate (₹)</th><th class="px-3 py-2.5 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody id="items-master-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 5. MASTERS: PARTIES -->
+        <section id="view-parties" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-5 gap-3">
+            <input id="party-name" type="text" placeholder="Party / Ledger Name *" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+            <select id="party-group" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white outline-none">
+              <option>Cash-in-Hand</option><option>UPI Clearing</option><option>Bank Accounts</option>
+              <option>Sundry Debtors</option><option>Sundry Creditors</option>
+            </select>
+            <input id="party-gstin" type="text" placeholder="GSTIN" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+            <input id="party-state" type="text" value="Assam" placeholder="State" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+            <button type="button" onclick="addPartyMaster()" class="px-4 py-2 rounded-lg bg-indigo-600 text-white text-xs font-semibold">Add Ledger</button>
+          </div>
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left text-xs tabular-nums">
+              <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Ledger</th><th class="px-4 py-2.5">Group</th><th class="px-4 py-2.5">GSTIN</th>
+                  <th class="px-4 py-2.5">State</th><th class="px-4 py-2.5 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody id="parties-master-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 6. TAX & LEDGER SETUP -->
+        <section id="view-taxes" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4 max-w-2xl">
+            <h3 class="text-sm font-bold text-slate-900">Tally / Vyapar TaxOne Ledger Mapping</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div><label class="block font-semibold text-slate-700 mb-1">CGST Ledger</label><input id="tax-cgst" onchange="saveTaxConfig()" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
+              <div><label class="block font-semibold text-slate-700 mb-1">SGST Ledger</label><input id="tax-sgst" onchange="saveTaxConfig()" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
+              <div><label class="block font-semibold text-slate-700 mb-1">IGST Ledger</label><input id="tax-igst" onchange="saveTaxConfig()" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
+              <div><label class="block font-semibold text-slate-700 mb-1">Round Off Ledger</label><input id="tax-round" onchange="saveTaxConfig()" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
+              <div><label class="block font-semibold text-slate-700 mb-1">Sales Ledger</label><input id="tax-sales" onchange="saveTaxConfig()" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
+              <div><label class="block font-semibold text-slate-700 mb-1">Purchase Ledger</label><input id="tax-purchase" onchange="saveTaxConfig()" class="w-full px-3 py-2 rounded-lg border border-slate-300" /></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. VOUCHER REGISTER -->
+        <section id="view-register" class="hidden fade-in space-y-4">
+          <div class="bg-white rounded-xl p-4 border border-slate-200 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="reg-type-filter" onchange="renderRegister()" class="px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-slate-50">
+                <option value="ALL">All Vouchers</option>
+                <option value="Sales">Sales Only</option>
+                <option value="Purchase">Purchase Only</option>
+              </select>
+              <input id="reg-search" type="text" oninput="renderRegister()" placeholder="Search invoice no, party, item..." class="w-64 px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="exportExcel('BOTH')" class="px-3.5 py-2 rounded-lg bg-[#f4c430] hover:bg-amber-300 text-[#112e63] text-xs font-bold shadow-sm">
+                <i class="fa-solid fa-file-excel mr-1"></i> Export Both (.xlsx)
+              </button>
+              <button type="button" onclick="exportExcel('PURCHASE')" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold">
+                Export Purchase
+              </button>
+              <button type="button" onclick="exportExcel('SALES')" class="px-3 py-2 rounded-lg bg-[#1a4388] hover:bg-blue-900 text-white text-xs font-semibold">
+                Export Sales
+              </button>
+              <button type="button" onclick="deleteFilteredVouchers()" class="px-3.5 py-2 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-semibold">
+                <i class="fa-solid fa-filter-circle-xmark mr-1"></i> Delete Filtered
+              </button>
+              <button type="button" onclick="deleteAllVouchers()" class="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                <i class="fa-solid fa-trash-can mr-1"></i> Delete All Bills
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left text-xs tabular-nums">
+              <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Voucher / Inv No.</th>
+                  <th class="px-4 py-2.5">Date</th>
+                  <th class="px-4 py-2.5">Type</th>
+                  <th class="px-4 py-2.5">Party</th>
+                  <th class="px-4 py-2.5">Items in Invoice</th>
+                  <th class="px-4 py-2.5 text-right">Taxable</th>
+                  <th class="px-4 py-2.5 text-right">GST</th>
+                  <th class="px-4 py-2.5 text-right">Total</th>
+                  <th class="px-4 py-2.5 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody id="register-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 8. GSTR-2A PURCHASE IMPORTER -->
+        <section id="view-gstr2a" class="hidden fade-in space-y-4">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">GSTR-2A Purchase Importer (CompuDesk "Not in Rec" Support)</h3>
+                <p class="text-xs text-slate-500">Imports Purchase bills directly into your Purchase register with Voucher No. = Invoice No.</p>
+              </div>
+              <label class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                <i class="fa-solid fa-file-excel mr-1"></i> Choose GSTR-2A File (.xlsx/.csv)
+                <input type="file" accept=".xlsx,.xls,.csv" onchange="importGstr2aFile(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. TALLY XML & EXPORT -->
+        <section id="view-connector" class="hidden fade-in space-y-4">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Tally Prime XML &amp; Vyapar TaxOne Export</h3>
+                <p class="text-xs text-slate-500">Generate Tally-compatible XML vouchers with multi-item inventory allocations.</p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="generateTallyXml()" class="px-4 py-2 rounded-lg bg-[#1a4388] text-white text-xs font-semibold">Generate Tally XML</button>
+                <button type="button" onclick="downloadTallyXml()" class="px-4 py-2 rounded-lg bg-emerald-600 text-white text-xs font-semibold">Download .xml</button>
+              </div>
+            </div>
+            <textarea id="tally-xml-output" rows="12" readonly class="w-full p-3 rounded-lg border border-slate-300 bg-slate-50 font-mono text-xs"></textarea>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Right-hand Company Management Drawer -->
+  <div id="company-drawer-backdrop" onclick="toggleCompanyDrawer()" class="fixed inset-0 bg-slate-950/40 z-40 hidden"></div>
+  <aside id="company-drawer" class="fixed top-0 right-0 z-50 h-full w-80 bg-white border-l border-slate-200 shadow-2xl translate-x-full transition-transform duration-200 flex flex-col">
+    <div class="px-4 py-3.5 bg-[#1a4388] text-white flex items-center justify-between">
+      <span class="text-xs font-bold uppercase tracking-wider">Company Profiles (Isolated)</span>
+      <button type="button" onclick="toggleCompanyDrawer()" class="text-white/80 hover:text-white text-sm"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <div class="p-4 border-b border-slate-200 space-y-2.5">
+      <label class="block text-xs font-semibold text-slate-700">Create New Company</label>
+      <input id="new-company-name" type="text" placeholder="e.g. Rounak Traders Pvt Ltd" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+      <label class="flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+        <input id="new-company-blank" type="checkbox" class="rounded text-indigo-600" /> Start with blank items &amp; vouchers
+      </label>
+      <button type="button" onclick="createCompany()" class="w-full py-2 rounded-lg bg-[#1a4388] hover:bg-blue-900 text-white text-xs font-semibold">
+        + Create &amp; Switch Company
+      </button>
+    </div>
+    <div id="company-list" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+    <div class="p-3 border-t border-slate-200 text-center text-[11px] text-slate-500">
+      Each company's data is stored separately. • Created by Rounak
+    </div>
+  </aside>
+
+  <!-- Custom Delete Confirmation Modal (for Masters, Companies & Reset only; NOT bills) -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/50 p-4">
+    <div class="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl space-y-4 fade-in">
+      <div class="flex items-start gap-3">
+        <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-rose-100 text-rose-600">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </div>
+        <div>
+          <h4 id="confirm-modal-title" class="text-sm font-bold text-slate-900">Confirm Deletion</h4>
+          <p id="confirm-modal-msg" class="mt-1 text-xs text-slate-600 leading-relaxed">Are you sure you want to delete this?</p>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-1">
+        <button type="button" onclick="closeConfirmModal()" class="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+          Cancel
+        </button>
+        <button type="button" id="confirm-modal-ok" class="rounded-lg bg-rose-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700">
+          Yes, Delete
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const COMPANIES_KEY = "sa_pro_companies_v2";
+    const ACTIVE_COMP_KEY = "sa_pro_active_comp_v2";
+
+    const DEFAULT_ITEMS = [
+      { id: "it1", name: "UltraTech Cement 50kg", hsn: "2523", unit: "BAG", gst: 28, stock: 120, rate: 390 },
+      { id: "it2", name: "TMT Steel Bar 12mm", hsn: "7214", unit: "KG", gst: 18, stock: 450, rate: 62 },
+      { id: "it3", name: "Red Clay Bricks", hsn: "6904", unit: "NOS", gst: 12, stock: 2500, rate: 11 },
+      { id: "it4", name: "River Sand (Coarse)", hsn: "2505", unit: "CFT", gst: 5, stock: 300, rate: 55 },
+      { id: "it5", name: "Asian Paints Apex 20L", hsn: "3209", unit: "BKT", gst: 18, stock: 2, rate: 3450 }
+    ];
+
+    const DEFAULT_PARTIES = [
+      { id: "p1", name: "Cash", group: "Cash-in-Hand", gstin: "", state: "Assam" },
+      { id: "p2", name: "UPI Clearing", group: "UPI Clearing", gstin: "", state: "Assam" },
+      { id: "p3", name: "Kamakhya Infra Builders", group: "Sundry Debtors", gstin: "18AABCK4321F1Z5", state: "Assam" },
+      { id: "p4", name: "Brahmaputra Hardware Depot", group: "Sundry Creditors", gstin: "18AAACB9876M1Z2", state: "Assam" }
+    ];
+
+    const DEFAULT_TAX = {
+      cgst: "Output CGST",
+      sgst: "Output SGST",
+      igst: "Output IGST",
+      round: "Round Off",
+      sales: "GST Sales",
+      purchase: "GST Purchase"
+    };
+
+    let companies = [];
+    let activeCompanyId = "comp_default";
+    let state = { items: [], parties: [], vouchers: [], taxConfig: { ...DEFAULT_TAX } };
+    let pendingClearanceBills = [];
+    let pendingRandBills = [];
+    let pendingConfirmAction = null;
+
+    function askConfirmDelete(message, onConfirm, title = "Confirm Deletion", okLabel = "Yes, Delete") {
+      const modal = document.getElementById("confirm-modal");
+      const titleEl = document.getElementById("confirm-modal-title");
+      const msgEl = document.getElementById("confirm-modal-msg");
+      const okBtn = document.getElementById("confirm-modal-ok");
+      if (!modal || !msgEl || !okBtn) {
+        onConfirm();
+        return;
+      }
+      if (titleEl) titleEl.textContent = title;
+      msgEl.textContent = message;
+      okBtn.textContent = okLabel;
+      pendingConfirmAction = onConfirm;
+      okBtn.onclick = () => {
+        const fn = pendingConfirmAction;
+        closeConfirmModal();
+        if (typeof fn === "function") fn();
+      };
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closeConfirmModal() {
+      const modal = document.getElementById("confirm-modal");
+      if (!modal) return;
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      pendingConfirmAction = null;
+    }
+
+    function cloneDefault(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    function round2(n) {
+      return Math.round((Number(n) + Number.EPSILON) * 100) / 100;
+    }
+
+    function fmtINR(n) {
+      return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function escHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function showToast(msg, type = "success") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const el = document.createElement("div");
+      const cls = type === "error"
+        ? "bg-rose-600 text-white border-rose-700"
+        : "bg-slate-900 text-white border-slate-700";
+      el.className = `pointer-events-auto rounded-xl border px-4 py-2.5 text-xs font-medium shadow-lg fade-in ${cls}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => { el.remove(); }, 3200);
+    }
+
+    function getCompanyStorageKey(compId) {
+      return `sa_pro_data_${compId}`;
+    }
+
+    function getActiveCompanyName() {
+      const found = companies.find(c => c.id === activeCompanyId);
+      return found ? found.name : "Default Company";
+    }
+
+    function initCompaniesAndLoad() {
+      try {
+        companies = JSON.parse(localStorage.getItem(COMPANIES_KEY) || "[]");
+      } catch {
+        companies = [];
+      }
+      if (!companies.length) {
+        companies = [{ id: "comp_default", name: "Default Company" }];
+        localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
+      }
+      const savedActive = localStorage.getItem(ACTIVE_COMP_KEY);
+      activeCompanyId = companies.some(c => c.id === savedActive) ? savedActive : companies[0].id;
+      loadCompanyState(activeCompanyId);
+    }
+
+    function loadCompanyState(compId) {
+      activeCompanyId = compId;
+      localStorage.setItem(ACTIVE_COMP_KEY, compId);
+      try {
+        const raw = localStorage.getItem(getCompanyStorageKey(compId));
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          state = {
+            items: Array.isArray(parsed.items) ? parsed.items : cloneDefault(DEFAULT_ITEMS),
+            parties: Array.isArray(parsed.parties) ? parsed.parties : cloneDefault(DEFAULT_PARTIES),
+            vouchers: Array.isArray(parsed.vouchers) ? parsed.vouchers : [],
+            taxConfig: { ...DEFAULT_TAX, ...(parsed.taxConfig || {}) }
+          };
+        } else {
+          state = {
+            items: cloneDefault(DEFAULT_ITEMS),
+            parties: cloneDefault(DEFAULT_PARTIES),
+            vouchers: [],
+            taxConfig: { ...DEFAULT_TAX }
+          };
+          saveData();
+        }
+      } catch {
+        state = {
+          items: cloneDefault(DEFAULT_ITEMS),
+          parties: cloneDefault(DEFAULT_PARTIES),
+          vouchers: [],
+          taxConfig: { ...DEFAULT_TAX }
+        };
+      }
+      const hdr = document.getElementById("header-company-name");
+      if (hdr) hdr.textContent = getActiveCompanyName();
+      renderCompanyList();
+    }
+
+    function saveData() {
+      localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
+      localStorage.setItem(getCompanyStorageKey(activeCompanyId), JSON.stringify(state));
+      renderCompanyList();
+    }
+
+    function toggleCompanyDrawer() {
+      const drawer = document.getElementById("company-drawer");
+      const backdrop = document.getElementById("company-drawer-backdrop");
+      const isClosed = drawer.classList.contains("translate-x-full");
+      if (isClosed) {
+        drawer.classList.remove("translate-x-full");
+        backdrop.classList.remove("hidden");
+        renderCompanyList();
+      } else {
+        drawer.classList.add("translate-x-full");
+        backdrop.classList.add("hidden");
+      }
+    }
+
+    function createCompany() {
+      const inp = document.getElementById("new-company-name");
+      const blank = !!document.getElementById("new-company-blank")?.checked;
+      const name = (inp?.value || "").trim();
+      if (!name) {
+        showToast("Enter a company name first.", "error");
+        return;
+      }
+      const id = "comp_" + Date.now();
+      companies.push({ id, name });
+      localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
+      const initialData = blank
+        ? { items: [], parties: [{ id: "p_cash", name: "Cash", group: "Cash-in-Hand", gstin: "", state: "Assam" }], vouchers: [], taxConfig: { ...DEFAULT_TAX } }
+        : { items: cloneDefault(DEFAULT_ITEMS), parties: cloneDefault(DEFAULT_PARTIES), vouchers: [], taxConfig: { ...DEFAULT_TAX } };
+      localStorage.setItem(getCompanyStorageKey(id), JSON.stringify(initialData));
+      inp.value = "";
+      loadCompanyState(id);
+      refreshAllUI();
+      showToast(`Created & switched to "${name}".`);
+    }
+
+    function switchCompany(compId) {
+      saveData();
+      loadCompanyState(compId);
+      refreshAllUI();
+      showToast(`Switched to "${getActiveCompanyName()}".`);
+    }
+
+    function deleteCompany(compId) {
+      if (companies.length <= 1) {
+        showToast("Cannot delete the last remaining company.", "error");
+        return;
+      }
+      const targetComp = companies.find(c => c.id === compId);
+      const compName = targetComp ? targetComp.name : "this company";
+      askConfirmDelete(
+        `Are you sure you want to delete company "${compName}" and all its stored vouchers and items?`,
+        () => {
+          companies = companies.filter(c => c.id !== compId);
+          localStorage.removeItem(getCompanyStorageKey(compId));
+          localStorage.setItem(COMPANIES_KEY, JSON.stringify(companies));
+          if (activeCompanyId === compId) {
+            loadCompanyState(companies[0].id);
+            refreshAllUI();
+          } else {
+            renderCompanyList();
+          }
+          showToast("Company deleted.");
+        }
+      );
+    }
+
+    function renderCompanyList() {
+      const list = document.getElementById("company-list");
+      if (!list) return;
+      list.innerHTML = companies.map(c => {
+        const isActive = c.id === activeCompanyId;
+        let vCount = 0;
+        try {
+          const d = JSON.parse(localStorage.getItem(getCompanyStorageKey(c.id)) || "{}");
+          vCount = Array.isArray(d.vouchers) ? d.vouchers.length : 0;
+        } catch {}
+        return `
+          <div class="rounded-xl border p-3 flex items-center justify-between gap-2 ${isActive ? "border-[#1a4388] bg-blue-50/70" : "border-slate-200 bg-white hover:bg-slate-50"}">
+            <button type="button" onclick="switchCompany('${escHtml(c.id)}')" class="text-left flex-1 min-w-0">
+              <div class="text-xs font-bold text-slate-900 truncate">${escHtml(c.name)}</div>
+              <div class="text-[11px] text-slate-500">${vCount} vouchers • ${isActive ? "Active" : "Click to switch"}</div>
+            </button>
+            ${companies.length > 1 ? `<button type="button" onclick="deleteCompany('${escHtml(c.id)}')" class="text-rose-600 hover:text-rose-800 px-2 py-1 text-xs"><i class="fa-solid fa-trash"></i></button>` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function toggleSidebar() {
+      const sb = document.getElementById("sidebar");
+      const bd = document.getElementById("sidebar-backdrop");
+      sb.classList.toggle("-translate-x-full");
+      bd.classList.toggle("hidden");
+    }
+
+    function switchTab(tab) {
+      const views = ["dashboard", "clearance", "randomizer", "items", "parties", "taxes", "register", "gstr2a", "connector"];
+      const meta = {
+        dashboard: ["Dashboard", "Enterprise accounting overview & voucher activity"],
+        clearance: ["Smart Stock Clearance", "Multi-item stock clearance with Low-Stock Guard (Stock ≤ 2 blocked)"],
+        randomizer: ["Entry Randomizer", "Generates realistic 2–4 item invoices (~5% single-item) across clustered dates"],
+        items: ["Masters: Items", "Edit item rates, GST %, or adjust stock live"],
+        parties: ["Masters: Parties & Ledgers", "Manage Cash, UPI, Sundry Debtors & Creditors"],
+        taxes: ["Tax & Ledger Setup", "Configure Tally & GST ledger names"],
+        register: ["Voucher Register", "View, filter, or bulk delete generated bills"],
+        gstr2a: ["GSTR-2A Purchase Importer", "Import GSTR-2A Excel/CSV directly into Purchase register"],
+        connector: ["Tally XML & Export", "Generate Tally Prime XML or export Excel sheets"]
+      };
+      views.forEach(v => {
+        const el = document.getElementById("view-" + v);
+        if (el) el.classList.toggle("hidden", v !== tab);
+      });
+      document.querySelectorAll(".nav-btn").forEach(btn => {
+        const active = btn.getAttribute("data-tab") === tab;
+        btn.className = active
+          ? "nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-bold bg-[#f4c430] text-[#112e63]"
+          : "nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100";
+      });
+      if (meta[tab]) {
+        document.getElementById("page-title").textContent = meta[tab][0];
+        document.getElementById("page-subtitle").textContent = meta[tab][1];
+      }
+      if (window.innerWidth < 1024) {
+        document.getElementById("sidebar").classList.add("-translate-x-full");
+        document.getElementById("sidebar-backdrop").classList.add("hidden");
+      }
+    }
+
+    function parseDDMMYYYY(str) {
+      const m = String(str || "").trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (!m) return new Date(2026, 3, 1);
+      return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]));
+    }
+
+    function formatDDMMYYYY(dt) {
+      const dd = String(dt.getDate()).padStart(2, "0");
+      const mm = String(dt.getMonth() + 1).padStart(2, "0");
+      const yyyy = dt.getFullYear();
+      return `${dd}/${mm}/${yyyy}`;
+    }
+
+    function buildClusteredDates(startStr, endStr, count, cluster) {
+      const start = parseDDMMYYYY(startStr);
+      const end = parseDDMMYYYY(endStr);
+      const minT = Math.min(start.getTime(), end.getTime());
+      const maxT = Math.max(start.getTime(), end.getTime());
+      const dayMs = 86400000;
+      const totalDays = Math.max(1, Math.round((maxT - minT) / dayMs) + 1);
+
+      const allDays = [];
+      for (let i = 0; i < totalDays; i++) {
+        allDays.push(formatDDMMYYYY(new Date(minT + i * dayMs)));
+      }
+
+      if (!cluster || allDays.length <= 2) {
+        return Array.from({ length: count }, () => allDays[Math.floor(Math.random() * allDays.length)]);
+      }
+
+      // Pick ~35-45% anchor dates inside range and repeat them in clusters
+      const anchorCount = Math.max(2, Math.min(allDays.length, Math.ceil(allDays.length * 0.4)));
+      const anchors = [...allDays].sort(() => Math.random() - 0.5).slice(0, anchorCount).sort();
+      return Array.from({ length: count }, (_, i) => anchors[i % anchors.length]);
+    }
+
+    function populateSelects() {
+      const partyOpts = state.parties.map(p => `<option value="${escHtml(p.name)}">${escHtml(p.name)}</option>`).join("");
+      ["clr-party", "rand-party"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = partyOpts;
+      });
+      filterRandomizerItems();
+    }
+
+    function filterRandomizerItems() {
+      const randItemEl = document.getElementById("rand-item");
+      if (!randItemEl) return;
+      const prevVal = randItemEl.value || "__MULTI_MIX__";
+      const q = (document.getElementById("rand-item-search")?.value || "").trim().toLowerCase();
+      const matchingItems = state.items.filter(it =>
+        !q ||
+        String(it.name || "").toLowerCase().includes(q) ||
+        String(it.hsn || "").toLowerCase().includes(q)
+      );
+      const pinnedMixOption = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (2–4 items/bill)</option>`;
+      const itemOptions = matchingItems
+        .map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} (₹${it.rate})</option>`)
+        .join("");
+      randItemEl.innerHTML = pinnedMixOption + itemOptions;
+      if ([...randItemEl.options].some(o => o.value === prevVal)) {
+        randItemEl.value = prevVal;
+      } else {
+        randItemEl.value = "__MULTI_MIX__";
+      }
+    }
+
+    function refreshAllUI() {
+      populateSelects();
+      renderDashboard();
+      renderMasters();
+      renderClearanceChecklist();
+      renderRegister();
+      renderTaxPage();
+    }
+
+    function renderDashboard() {
+      const vCount = state.vouchers.length;
+      const salesCount = state.vouchers.filter(v => v.type === "Sales").length;
+      const purCount = state.vouchers.filter(v => v.type === "Purchase").length;
+      const totalVal = round2(state.vouchers.reduce((s, v) => s + Number(v.total || 0), 0));
+      const totalGst = round2(state.vouchers.reduce((s, v) => s + Number(v.cgst || 0) + Number(v.sgst || 0) + Number(v.igst || 0), 0));
+      const lowStockCount = state.items.filter(it => Number(it.stock) <= 2).length;
+
+      document.getElementById("kpi-vouchers").textContent = vCount;
+      document.getElementById("kpi-sales-count").textContent = salesCount;
+      document.getElementById("kpi-purchase-count").textContent = purCount;
+      document.getElementById("kpi-total-value").textContent = fmtINR(totalVal);
+      document.getElementById("kpi-total-gst").textContent = fmtINR(totalGst);
+      document.getElementById("kpi-low-stock").textContent = lowStockCount;
+      document.getElementById("kpi-parties").textContent = state.parties.length;
+      document.getElementById("kpi-items").textContent = state.items.length;
+
+      const badge = document.getElementById("header-low-stock-badge");
+      if (lowStockCount > 0) {
+        badge.classList.remove("hidden");
+        badge.classList.add("inline-flex");
+        document.getElementById("header-low-stock-count").textContent = lowStockCount;
+      } else {
+        badge.classList.add("hidden");
+        badge.classList.remove("inline-flex");
+      }
+
+      const q = (document.getElementById("dash-search")?.value || "").trim().toLowerCase();
+      const recent = state.vouchers
+        .filter(v => !q || String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q))
+        .slice(0, 10);
+
+      const tbody = document.getElementById("dashboard-recent-tbody");
+      if (!tbody) return;
+      tbody.innerHTML = recent.length
+        ? recent.map(v => {
+            const gst = round2((v.cgst || 0) + (v.sgst || 0) + (v.igst || 0));
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2.5 font-semibold text-indigo-700">${escHtml(v.invoiceNo)}</td>
+                <td class="px-4 py-2.5">${escHtml(v.date)}</td>
+                <td class="px-4 py-2.5">${escHtml(v.type)}</td>
+                <td class="px-4 py-2.5">${escHtml(v.party)}</td>
+                <td class="px-4 py-2.5 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
+                <td class="px-4 py-2.5 text-right">${gst.toFixed(2)}</td>
+                <td class="px-4 py-2.5 text-right">${Number(v.roundOff || 0).toFixed(2)}</td>
+                <td class="px-4 py-2.5 text-right font-bold">${Number(v.total || 0).toFixed(2)}</td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="8" class="px-4 py-8 text-center text-xs text-slate-400">No vouchers yet. Use Entry Randomizer or Smart Stock Clearance to generate bills.</td></tr>`;
+    }
+
+    function goClearanceStep(step) {
+      document.getElementById("clr-step-1").classList.toggle("hidden", step !== 1);
+      document.getElementById("clr-step-2").classList.toggle("hidden", step !== 2);
+      document.getElementById("clr-step1-pill").className = step === 1 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
+      document.getElementById("clr-step2-pill").className = step === 2 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
+      if (step === 2) {
+        const tgt = Number(document.getElementById("clr-target")?.value) || 0;
+        document.getElementById("clr-step2-target").textContent = fmtINR(tgt);
+        renderClearanceChecklist();
+      }
+    }
+
+    function renderClearanceChecklist() {
+      const tbody = document.getElementById("clr-checklist-tbody");
+      if (!tbody) return;
+      const q = (document.getElementById("clr-item-search")?.value || "").trim().toLowerCase();
+      const filtered = state.items.filter(it => !q || it.name.toLowerCase().includes(q) || String(it.hsn || "").toLowerCase().includes(q));
+      tbody.innerHTML = filtered.map(it => {
+        const blocked = Number(it.stock) <= 2;
+        return `
+          <tr class="${blocked ? "bg-rose-50/70 opacity-75" : "hover:bg-slate-50"}">
+            <td class="px-4 py-2 text-center">
+              <input type="checkbox" class="clr-item-chk rounded text-indigo-600" data-id="${escHtml(it.id)}" ${blocked ? "disabled" : "checked"} />
+            </td>
+            <td class="px-4 py-2 font-medium text-slate-900">
+              ${escHtml(it.name)} <span class="text-[11px] text-slate-400">(${escHtml(it.hsn || "-")})</span>
+              ${blocked ? `<span class="ml-1.5 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-semibold">Blocked ≤ 2</span>` : ""}
+            </td>
+            <td class="px-4 py-2 text-center">${escHtml(it.unit || "PCS")} • ${it.gst}%</td>
+            <td class="px-4 py-2 text-right font-bold ${blocked ? "text-rose-600" : "text-emerald-700"}">${it.stock}</td>
+            <td class="px-4 py-2 text-right">
+              <input type="number" step="any" data-id="${escHtml(it.id)}" value="${it.rate}" ${blocked ? "disabled" : ""} class="clr-rate-inp w-24 px-2 py-1 rounded border border-slate-300 text-right text-xs" />
+            </td>
+            <td class="px-4 py-2 text-right text-slate-500">₹${Number(it.rate).toFixed(2)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function runStockClearance() {
+      const prefix = (document.getElementById("clr-prefix")?.value || "CLR-").trim();
+      const target = Math.max(100, Number(document.getElementById("clr-target")?.value) || 150000);
+      const maxBill = Math.max(100, Number(document.getElementById("clr-max")?.value) || 25000);
+      const party = document.getElementById("clr-party")?.value || (state.parties[0]?.name || "Cash");
+      const vtype = document.getElementById("clr-vtype")?.value || "Sales";
+      const dateStart = document.getElementById("clr-date-start")?.value || "01/04/2026";
+      const dateEnd = document.getElementById("clr-date-end")?.value || "30/04/2026";
+      const cluster = !!document.getElementById("clr-cluster-dates")?.checked;
+      const isInterState = !!document.getElementById("clr-interstate")?.checked;
+
+      const checkedBoxes = Array.from(document.querySelectorAll(".clr-item-chk:checked"));
+      if (!checkedBoxes.length) {
+        showToast("Please select at least one available item (Stock > 2).", "error");
+        return;
+      }
+
+      const pool = checkedBoxes.map(chk => {
+        const id = chk.getAttribute("data-id");
+        const base = state.items.find(x => String(x.id) === String(id));
+        if (!base || Number(base.stock) <= 2) return null;
+        const rateInput = document.querySelector(`.clr-rate-inp[data-id="${id}"]`);
+        const customRate = rateInput ? Math.max(1, Number(rateInput.value) || Number(base.rate)) : Number(base.rate);
+        return { ...base, rate: customRate };
+      }).filter(Boolean);
+
+      if (!pool.length) {
+        showToast("All selected items have Stock ≤ 2 and are blocked.", "error");
+        return;
+      }
+
+      const stockTracker = new Map(pool.map(it => [it.id, Number(it.stock)]));
+      const rawBills = [];
+      let rem = target;
+      let guard = 0;
+
+      while (rem > 50 && guard < 300) {
+        guard++;
+        const availPool = pool.filter(it => (stockTracker.get(it.id) || 0) > 2);
+        if (!availPool.length) break;
+
+        const minB = Math.min(maxBill * 0.35, rem);
+        const budget = rem <= maxBill ? rem : round2(minB + Math.random() * (maxBill - minB));
+        const lines = buildMultiItemLines(budget, availPool, isInterState, vtype === "Sales", stockTracker);
+        if (!lines.length) break;
+
+        const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
+        const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
+        const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
+        const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
+        const exactTotal = round2(taxable + cgst + sgst + igst);
+        const roundedTotal = Math.round(exactTotal);
+        const roundOff = round2(roundedTotal - exactTotal);
+
+        rawBills.push({ lines, taxable, cgst, sgst, igst, roundOff, total: roundedTotal });
+        rem = round2(rem - roundedTotal);
+      }
+
+      if (!rawBills.length) {
+        showToast("Insufficient clearable stock above threshold (Stock > 2).", "error");
+        return;
+      }
+
+      const dates = buildClusteredDates(dateStart, dateEnd, rawBills.length, cluster);
+      pendingClearanceBills = rawBills.map((b, idx) => {
+        const vchNo = `${prefix}${String(idx + 1).padStart(3, "0")}`;
+        return {
+          id: "clr_" + Date.now() + "_" + idx,
+          voucherNo: vchNo,
+          invoiceNo: vchNo,
+          date: dates[idx],
+          type: vtype,
+          party,
+          ...b
+        };
+      });
+
+      const sum = round2(pendingClearanceBills.reduce((s, b) => s + b.total, 0));
+      document.getElementById("clr-preview-count").textContent = pendingClearanceBills.length;
+      document.getElementById("clr-preview-sum").textContent = fmtINR(sum);
+      document.getElementById("clr-preview-tbody").innerHTML = pendingClearanceBills.map(b => `
+        <tr>
+          <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
+          <td class="px-4 py-2">${escHtml(b.date)}</td>
+          <td class="px-4 py-2 text-slate-700">${b.lines.map(l => `${escHtml(l.itemName)} (${l.qty})`).join(", ")}</td>
+          <td class="px-4 py-2 text-right">${b.lines.reduce((s, l) => s + l.qty, 0)}</td>
+          <td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td>
+          <td class="px-4 py-2 text-right font-semibold">${b.total.toFixed(2)}</td>
+        </tr>
+      `).join("");
+      document.getElementById("clr-preview-card").classList.remove("hidden");
+      showToast(`Generated ${pendingClearanceBills.length} multi-item clearance bills.`);
+    }
+
+    function commitClearance() {
+      if (!pendingClearanceBills.length) return;
+      pendingClearanceBills.forEach(b => {
+        (b.lines || []).forEach(l => {
+          const it = state.items.find(x => String(x.id) === String(l.itemId));
+          if (it) {
+            if (b.type === "Sales") {
+              it.stock = Math.max(0, round2(Number(it.stock) - Number(l.qty)));
+            } else {
+              it.stock = round2(Number(it.stock) + Number(l.qty));
+            }
+          }
+        });
+      });
+      state.vouchers = [...pendingClearanceBills, ...state.vouchers];
+      pendingClearanceBills = [];
+      document.getElementById("clr-preview-card").classList.add("hidden");
+      saveData();
+      refreshAllUI();
+      showToast("Clearance bills saved and stock updated.");
+    }
+
+    function commitRandPreview() {
+      if (!pendingRandBills.length) return;
+      state.vouchers = [...pendingRandBills, ...state.vouchers];
+      pendingRandBills = [];
+      document.getElementById("rand-preview-card").classList.add("hidden");
+      saveData();
+      refreshAllUI();
+      showToast("Randomized multi-item bills saved to Voucher Register.");
+    }
+
+    function buildSheetRowsForType(vType) {
+      const rows = [];
+      const filtered = state.vouchers.filter(v => String(v.type).toLowerCase() === vType.toLowerCase());
+      filtered.forEach(v => {
+        const partyObj = state.parties.find(p => p.name === v.party) || {};
+        const lines = (v.lines && v.lines.length)
+          ? v.lines
+          : [{ itemName: "Goods@18%", hsn: "9999", unit: "PCS", qty: 1, rate: v.taxable || 0, gstRate: 18, taxable: v.taxable || 0, cgst: v.cgst || 0, sgst: v.sgst || 0, igst: v.igst || 0, total: v.total || 0 }];
+
+        lines.forEach((l, lineIdx) => {
+          rows.push({
+            "Voucher No": v.voucherNo || v.invoiceNo,
+            "Invoice No": v.invoiceNo || v.voucherNo,
+            "Date": v.date,
+            "Voucher Type": v.type,
+            "Party Name": v.party,
+            "Party GSTIN": partyObj.gstin || "",
+            "Place of Supply": partyObj.state || "Assam",
+            "Item Name": l.itemName,
+            "HSN/SAC": l.hsn || "",
+            "Unit": l.unit || "PCS",
+            "Quantity": Number(l.qty || 0),
+            "Rate": Number(l.rate || 0),
+            "GST %": Number(l.gstRate || 0),
+            "Taxable Value": Number(l.taxable || 0),
+            "CGST Amount": Number(l.cgst || 0),
+            "SGST Amount": Number(l.sgst || 0),
+            "IGST Amount": Number(l.igst || 0),
+            "Round Off": lineIdx === lines.length - 1 ? Number(v.roundOff || 0) : 0,
+            "Invoice Total": Number(v.total || 0)
+          });
+        });
+      });
+      return rows;
+    }
+
+    function exportExcel(mode = "BOTH") {
+      if (typeof XLSX === "undefined") {
+        showToast("SheetJS library still loading. Please try again in a second.", "error");
+        return;
+      }
+      const wb = XLSX.utils.book_new();
+      let addedSheets = 0;
+
+      if (mode === "PURCHASE" || mode === "BOTH") {
+        const purRows = buildSheetRowsForType("Purchase");
+        if (purRows.length) {
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(purRows), "Vyapar_Purchase");
+          addedSheets++;
+        }
+      }
+      if (mode === "SALES" || mode === "BOTH") {
+        const salRows = buildSheetRowsForType("Sales");
+        if (salRows.length) {
+          XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(salRows), "Vyapar_Sales");
+          addedSheets++;
+        }
+      }
+
+      if (!addedSheets) {
+        showToast("No vouchers available to export for the selected mode.", "error");
+        return;
+      }
+
+      const safeComp = (getActiveCompanyName() || "SmartAccounts").replace(/[^a-z0-9_-]/gi, "_");
+      const fileName = `${safeComp}_Vyapar_TaxOne_${mode}.xlsx`;
+      const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+      const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => {
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }, 150);
+      showToast(`Exported ${fileName} with multi-item rows.`);
+    }
+
+    function adjustItemStock(id, delta) {
+      const idx = state.items.findIndex(x => String(x.id) === String(id));
+      if (idx === -1) return;
+      const current = Number(state.items[idx].stock) || 0;
+      state.items[idx].stock = Math.max(0, round2(current + Number(delta)));
+      saveData();
+      renderMasters();
+      renderDashboard();
+      renderClearanceChecklist();
+    }
+
+    function updateItemField(id, field, rawVal, rerenderRow = false) {
+      const idx = state.items.findIndex(x => String(x.id) === String(id));
+      if (idx === -1) return;
+      if (field === "gst" || field === "stock" || field === "rate") {
+        state.items[idx][field] = Math.max(0, Number(rawVal) || 0);
+      } else {
+        state.items[idx][field] = String(rawVal || "").trim();
+      }
+      saveData();
+      if (field === "stock" && rerenderRow) {
+        renderMasters();
+        renderClearanceChecklist();
+      } else if (field === "stock") {
+        const tr = document.getElementById("item-row-" + id);
+        const badge = document.getElementById("item-status-" + id);
+        const isLow = Number(state.items[idx].stock) <= 2;
+        if (tr) {
+          tr.className = isLow ? "bg-rose-50/70 transition-colors" : "bg-emerald-50/20 hover:bg-slate-50 transition-colors";
+        }
+        if (badge) {
+          badge.className = isLow
+            ? "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700"
+            : "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700";
+          badge.textContent = isLow ? "Low Stock" : "Available";
+        }
+      }
+      renderDashboard();
+    }
+
+    function addItemMaster() {
+      const name = (document.getElementById("item-name")?.value || "").trim();
+      if (!name) {
+        showToast("Enter Item Name.", "error");
+        return;
+      }
+      const hsn = (document.getElementById("item-hsn")?.value || "").trim();
+      const unit = (document.getElementById("item-unit")?.value || "PCS").trim();
+      const rate = Math.max(0, Number(document.getElementById("item-rate")?.value) || 0);
+      const gst = Number(document.getElementById("item-gst")?.value) || 0;
+      const stock = Math.max(0, Number(document.getElementById("item-stock")?.value) || 0);
+
+      state.items.push({ id: "it_" + Date.now(), name, hsn, unit, rate, gst, stock });
+      ["item-name", "item-hsn", "item-unit", "item-rate", "item-stock"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+      });
+      saveData();
+      refreshAllUI();
+      showToast(`Added "${name}".`);
+    }
+
+    function deleteItemMaster(id) {
+      const targetItem = state.items.find(x => String(x.id) === String(id));
+      const itemName = targetItem ? targetItem.name : "this item";
+      askConfirmDelete(
+        `Are you sure you want to delete item "${itemName}" from Masters?`,
+        () => {
+          state.items = state.items.filter(x => String(x.id) !== String(id));
+          saveData();
+          refreshAllUI();
+          showToast("Item deleted.");
+        }
+      );
+    }
+
+    function downloadSampleItemsExcel() {
+      const sample = [
+        { "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "GST %": 28, "Stock": 150, "Rate": 395 },
+        { "Item Name": "TMT Steel Bar 12mm", "HSN": "7214", "Unit": "KG", "GST %": 18, "Stock": 500, "Rate": 62 },
+        { "Item Name": "PVC Pipe 2 Inch", "HSN": "3917", "Unit": "PCS", "GST %": 18, "Stock": 85, "Rate": 240 }
+      ];
+      if (typeof XLSX !== "undefined") {
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items_Sample");
+        const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+        const blob = new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "SmartAccounts_Items_Sample.xlsx";
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
+      }
+    }
+
+    function uploadItemsExcel(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const sheet = wb.Sheets[wb.SheetNames[0]];
+          const rows = XLSX.utils.sheet_to_json(sheet, { defval: "" });
+          let added = 0;
+          rows.forEach((r, idx) => {
+            const name = String(r["Item Name"] || r["Name"] || r["Item"] || "").trim();
+            if (!name) return;
+            state.items.push({
+              id: "it_imp_" + Date.now() + "_" + idx,
+              name,
+              hsn: String(r["HSN"] || r["HSN/SAC"] || "").trim(),
+              unit: String(r["Unit"] || "PCS").trim(),
+              gst: Number(r["GST %"] || r["GST"] || 18) || 0,
+              stock: Math.max(0, Number(r["Stock"] || r["Qty"] || 0) || 0),
+              rate: Math.max(0, Number(r["Rate"] || 0) || 0)
+            });
+            added++;
+          });
+          saveData();
+          refreshAllUI();
+          showToast(`Imported ${added} item(s).`);
+        } catch (err) {
+          showToast("Failed to read Excel file.", "error");
+        }
+        evt.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function renderMasters() {
+      const itemTbody = document.getElementById("items-master-tbody");
+      if (itemTbody) {
+        itemTbody.innerHTML = state.items.map(it => {
+          const isLow = Number(it.stock) <= 2;
+          const rowCls = isLow ? "bg-rose-50/70 transition-colors" : "bg-emerald-50/20 hover:bg-slate-50 transition-colors";
+          const badgeCls = isLow
+            ? "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-100 text-rose-700"
+            : "inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-100 text-emerald-700";
+          return `
+            <tr id="item-row-${escHtml(it.id)}" class="${rowCls}">
+              <td class="px-3 py-2">
+                <input type="text" value="${escHtml(it.name)}" onchange="updateItemField('${escHtml(it.id)}','name',this.value)" class="w-full min-w-[160px] px-2 py-1 rounded border border-slate-200 bg-white text-xs font-medium" />
+                <span id="item-status-${escHtml(it.id)}" class="mt-1 ${badgeCls}">${isLow ? "Low Stock" : "Available"}</span>
+              </td>
+              <td class="px-3 py-2">
+                <input type="text" value="${escHtml(it.hsn || "")}" onchange="updateItemField('${escHtml(it.id)}','hsn',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-xs" />
+              </td>
+              <td class="px-3 py-2">
+                <input type="text" value="${escHtml(it.unit || "PCS")}" onchange="updateItemField('${escHtml(it.id)}','unit',this.value)" class="w-16 px-2 py-1 rounded border border-slate-200 bg-white text-xs" />
+              </td>
+              <td class="px-3 py-2 text-center">
+                <select onchange="updateItemField('${escHtml(it.id)}','gst',this.value)" class="px-2 py-1 rounded border border-slate-200 bg-white text-xs">
+                  ${[0, 5, 12, 18, 28].map(r => `<option value="${r}" ${Number(it.gst) === r ? "selected" : ""}>${r}%</option>`).join("")}
+                </select>
+              </td>
+              <td class="px-3 py-2 text-right">
+                <div class="inline-flex items-center justify-end gap-1">
+                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', -10)" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">-10</button>
+                  <input type="number" step="any" value="${Number(it.stock) || 0}" oninput="updateItemField('${escHtml(it.id)}','stock',this.value,false)" onchange="updateItemField('${escHtml(it.id)}','stock',this.value,true)" class="w-20 px-2 py-1 rounded border border-slate-300 bg-white text-right text-xs font-bold tabular-nums" />
+                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', 10)" class="px-2 py-1 rounded border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700">+10</button>
+                </div>
+              </td>
+              <td class="px-3 py-2 text-right">
+                <input type="number" step="any" value="${Number(it.rate) || 0}" onchange="updateItemField('${escHtml(it.id)}','rate',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-right text-xs tabular-nums" />
+              </td>
+              <td class="px-3 py-2 text-center">
+                <button type="button" onclick="deleteItemMaster('${escHtml(it.id)}')" class="text-rose-600 hover:text-rose-800 px-2 py-1"><i class="fa-solid fa-trash"></i></button>
+              </td>
+            </tr>
+          `;
+        }).join("");
+      }
+      const partyTbody = document.getElementById("parties-master-tbody");
+      if (partyTbody) {
+        partyTbody.innerHTML = state.parties.map(p => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2 font-medium text-slate-900">${escHtml(p.name)}</td>
+            <td class="px-4 py-2 text-slate-600">${escHtml(p.group || "")}</td>
+            <td class="px-4 py-2 font-mono text-slate-600">${escHtml(p.gstin || "-")}</td>
+            <td class="px-4 py-2 text-slate-600">${escHtml(p.state || "")}</td>
+            <td class="px-4 py-2 text-center"><button type="button" onclick="deletePartyMaster('${escHtml(p.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button></td>
+          </tr>
+        `).join("");
+      }
+    }
+
+    function addPartyMaster() {
+      const name = (document.getElementById("party-name")?.value || "").trim();
+      if (!name) {
+        showToast("Enter Party / Ledger name.", "error");
+        return;
+      }
+      state.parties.push({
+        id: "p_" + Date.now(),
+        name,
+        group: document.getElementById("party-group")?.value || "Sundry Debtors",
+        gstin: (document.getElementById("party-gstin")?.value || "").trim().toUpperCase(),
+        state: (document.getElementById("party-state")?.value || "Assam").trim()
+      });
+      document.getElementById("party-name").value = "";
+      document.getElementById("party-gstin").value = "";
+      saveData();
+      refreshAllUI();
+      showToast(`Added ledger "${name}".`);
+    }
+
+    function deletePartyMaster(id) {
+      const targetParty = state.parties.find(p => String(p.id) === String(id));
+      const partyName = targetParty ? targetParty.name : "this party";
+      askConfirmDelete(
+        `Are you sure you want to delete ledger "${partyName}"?`,
+        () => {
+          state.parties = state.parties.filter(p => String(p.id) !== String(id));
+          saveData();
+          refreshAllUI();
+          showToast("Ledger deleted.");
+        }
+      );
+    }
+
+    function renderTaxPage() {
+      const map = {
+        "tax-cgst": state.taxConfig.cgst,
+        "tax-sgst": state.taxConfig.sgst,
+        "tax-igst": state.taxConfig.igst,
+        "tax-round": state.taxConfig.round,
+        "tax-sales": state.taxConfig.sales,
+        "tax-purchase": state.taxConfig.purchase
+      };
+      Object.entries(map).forEach(([id, val]) => {
+        const el = document.getElementById(id);
+        if (el) el.value = val || "";
+      });
+    }
+
+    function saveTaxConfig() {
+      state.taxConfig = {
+        cgst: document.getElementById("tax-cgst")?.value || "Output CGST",
+        sgst: document.getElementById("tax-sgst")?.value || "Output SGST",
+        igst: document.getElementById("tax-igst")?.value || "Output IGST",
+        round: document.getElementById("tax-round")?.value || "Round Off",
+        sales: document.getElementById("tax-sales")?.value || "GST Sales",
+        purchase: document.getElementById("tax-purchase")?.value || "GST Purchase"
+      };
+      saveData();
+      showToast("Tax ledgers saved.");
+    }
+
+    function buildMultiItemLines(billBudget, pool, isInterState, strictStock = false, remainingStockMap = null) {
+      // ~94-95% of bills get 2-4 distinct items; ~5-6% get 1 item
+      const wantSingle = Math.random() < 0.055 || pool.length === 1;
+      const desiredCount = wantSingle ? 1 : Math.min(pool.length, 2 + Math.floor(Math.random() * 3));
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const picked = shuffled.slice(0, desiredCount);
+
+      const lines = [];
+      let remainingBudget = billBudget;
+
+      picked.forEach((it, idx) => {
+        const share = idx === picked.length - 1 ? remainingBudget : remainingBudget * (0.3 + Math.random() * 0.4);
+        const gstRate = Number(it.gst) || 0;
+        const unitRate = Math.max(1, Number(it.rate) || 100);
+        const unitGross = unitRate * (1 + gstRate / 100);
+
+        let maxAllowedQty = Infinity;
+        if (strictStock && remainingStockMap) {
+          const avail = remainingStockMap.get(it.id) ?? Number(it.stock);
+          maxAllowedQty = Math.max(0, Math.floor(avail - 2));
+        }
+
+        let qty = Math.max(1, Math.round(share / unitGross));
+        if (strictStock && qty > maxAllowedQty) qty = maxAllowedQty;
+        if (qty <= 0) return;
+
+        if (strictStock && remainingStockMap) {
+          remainingStockMap.set(it.id, (remainingStockMap.get(it.id) ?? Number(it.stock)) - qty);
+        }
+
+        const taxable = round2(qty * unitRate);
+        const gstAmt = round2(taxable * (gstRate / 100));
+        const cgst = isInterState ? 0 : round2(gstAmt / 2);
+        const sgst = isInterState ? 0 : round2(gstAmt - cgst);
+        const igst = isInterState ? gstAmt : 0;
+        const lineGross = round2(taxable + cgst + sgst + igst);
+
+        remainingBudget = Math.max(0, remainingBudget - lineGross);
+        lines.push({
+          itemId: it.id,
+          itemName: it.name,
+          hsn: it.hsn || "",
+          unit: it.unit || "PCS",
+          qty,
+          rate: unitRate,
+          gstRate,
+          taxable,
+          cgst,
+          sgst,
+          igst,
+          total: lineGross
+        });
+      });
+
+      return lines;
+    }
+
+    function generateRandomizedBills() {
+      const prefix = (document.getElementById("rand-vch-prefix")?.value || "SA/").trim();
+      let startNum = parseInt(document.getElementById("rand-vch-num")?.value, 10) || 101;
+      const target = Math.max(100, Number(document.getElementById("rand-target")?.value) || 150000);
+      const minBill = Math.max(100, Number(document.getElementById("rand-min")?.value) || 2000);
+      const maxBill = Math.max(minBill, Number(document.getElementById("rand-max")?.value) || 9900);
+      const party = document.getElementById("rand-party")?.value || (state.parties[0]?.name || "Cash");
+      const dateStart = document.getElementById("rand-date-start")?.value || "01/04/2026";
+      const dateEnd = document.getElementById("rand-date-end")?.value || "30/04/2026";
+      const cluster = !!document.getElementById("rand-cluster-dates")?.checked;
+      const selItemVal = document.getElementById("rand-item")?.value || "__MULTI_MIX__";
+
+      const pool = selItemVal === "__MULTI_MIX__"
+        ? (state.items.length ? state.items : [{ id: "def", name: "Goods@18%", hsn: "9999", unit: "PCS", rate: 500, gst: 18, stock: 100 }])
+        : state.items.filter(x => String(x.id) === String(selItemVal));
+
+      const billTargets = [];
+      let rem = target;
+      while (rem > 0.5) {
+        if (rem <= maxBill) {
+          billTargets.push(round2(rem));
+          rem = 0;
+        } else {
+          const amt = round2(minBill + Math.random() * (maxBill - minBill));
+          billTargets.push(amt);
+          rem = round2(rem - amt);
+        }
+      }
+
+      const dates = buildClusteredDates(dateStart, dateEnd, billTargets.length, cluster);
+      pendingRandBills = billTargets.map((bAmt, idx) => {
+        const vchNo = `${prefix}${startNum + idx}`;
+        const lines = buildMultiItemLines(bAmt, pool, false, false, null);
+        const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
+        const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
+        const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
+        const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
+        const exactTotal = round2(taxable + cgst + sgst + igst);
+        const roundedTotal = Math.round(exactTotal);
+        const roundOff = round2(roundedTotal - exactTotal);
+
+        return {
+          id: "v_" + Date.now() + "_" + idx,
+          voucherNo: vchNo,
+          invoiceNo: vchNo,
+          date: dates[idx],
+          type: "Sales",
+          party,
+          lines,
+          taxable,
+          cgst,
+          sgst,
+          igst,
+          roundOff,
+          total: roundedTotal
+        };
+      });
+
+      const sum = round2(pendingRandBills.reduce((s, b) => s + b.total, 0));
+      document.getElementById("rand-preview-count").textContent = pendingRandBills.length;
+      document.getElementById("rand-preview-sum").textContent = fmtINR(sum);
+      document.getElementById("rand-preview-tbody").innerHTML = pendingRandBills.map(b => `
+        <tr>
+          <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
+          <td class="px-4 py-2">${escHtml(b.date)}</td>
+          <td class="px-4 py-2">${escHtml(b.party)}</td>
+          <td class="px-4 py-2 text-slate-700">${b.lines.map(l => `${escHtml(l.itemName)} (${l.qty})`).join(", ")}</td>
+          <td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td>
+          <td class="px-4 py-2 text-right font-semibold">${b.total.toFixed(2)}</td>
+        </tr>
+      `).join("");
+      document.getElementById("rand-preview-card").classList.remove("hidden");
+    }
+
+    function runMultiSplitPreset() {
+      const targetEl = document.getElementById("rand-target");
+      const minEl = document.getElementById("rand-min");
+      const maxEl = document.getElementById("rand-max");
+      const itemEl = document.getElementById("rand-item");
+      if (targetEl) targetEl.value = 500000;
+      if (minEl) minEl.value = 3500;
+      if (maxEl) maxEl.value = 9900;
+      if (itemEl) itemEl.value = "__MULTI_MIX__";
+      generateRandomizedBills();
+      showToast("₹5,00,000 split into multi-item bills (2–4 items/invoice, ~5% single-item).");
+    }
+
+    function renderRegister() {
+      const tbody = document.getElementById("register-tbody");
+      if (!tbody) return;
+      const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
+      const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
+
+      const filtered = state.vouchers.filter(v => {
+        if (typeFilter !== "ALL" && String(v.type).toLowerCase() !== typeFilter.toLowerCase()) return false;
+        if (!q) return true;
+        const itemStr = (v.lines || []).map(l => l.itemName).join(" ").toLowerCase();
+        return (
+          String(v.invoiceNo || "").toLowerCase().includes(q) ||
+          String(v.voucherNo || "").toLowerCase().includes(q) ||
+          String(v.party || "").toLowerCase().includes(q) ||
+          itemStr.includes(q)
+        );
+      });
+
+      tbody.innerHTML = filtered.length
+        ? filtered.map(v => {
+            const gst = round2((v.cgst || 0) + (v.sgst || 0) + (v.igst || 0));
+            const itemsSummary = (v.lines || []).length
+              ? v.lines.map(l => `<span class="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] mr-1 mb-0.5">${escHtml(l.itemName)} ×${l.qty}</span>`).join("")
+              : "-";
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2 font-semibold text-slate-900">${escHtml(v.invoiceNo)}</td>
+                <td class="px-4 py-2 text-slate-600">${escHtml(v.date)}</td>
+                <td class="px-4 py-2"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${v.type === "Purchase" ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-700"}">${escHtml(v.type)}</span></td>
+                <td class="px-4 py-2 text-slate-800">${escHtml(v.party)}</td>
+                <td class="px-4 py-2 max-w-xs">${itemsSummary}</td>
+                <td class="px-4 py-2 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
+                <td class="px-4 py-2 text-right">${gst.toFixed(2)}</td>
+                <td class="px-4 py-2 text-right font-semibold">${Number(v.total || 0).toFixed(2)}</td>
+                <td class="px-4 py-2 text-center">
+                  <button type="button" onclick="deleteSingleVoucher('${escHtml(v.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="9" class="px-4 py-8 text-center text-xs text-slate-400">No vouchers found.</td></tr>`;
+    }
+
+    function deleteSingleVoucher(id) {
+      state.vouchers = state.vouchers.filter(v => String(v.id) !== String(id));
+      saveData();
+      refreshAllUI();
+      showToast("Bill deleted.");
+    }
+
+    function deleteFilteredVouchers() {
+      const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
+      const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
+      const before = state.vouchers.length;
+      state.vouchers = state.vouchers.filter(v => {
+        const matchType = typeFilter === "ALL" || String(v.type).toLowerCase() === typeFilter.toLowerCase();
+        const itemStr = (v.lines || []).map(l => l.itemName).join(" ").toLowerCase();
+        const matchQ = !q || String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q) || itemStr.includes(q);
+        return !(matchType && matchQ);
+      });
+      const removed = before - state.vouchers.length;
+      saveData();
+      refreshAllUI();
+      showToast(`Deleted ${removed} filtered bill(s).`);
+    }
+
+    function deleteAllVouchers() {
+      const count = state.vouchers.length;
+      if (!count) {
+        showToast("No bills to delete.");
+        return;
+      }
+      state.vouchers = [];
+      saveData();
+      refreshAllUI();
+      showToast(`Deleted all ${count} bills from register.`);
+    }
+
+    function importGstr2aFile(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const sheetName = wb.SheetNames.find(n => /not\s*in\s*rec/i.test(n)) || wb.SheetNames[0];
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
+          let imported = 0;
+          rows.forEach((r, idx) => {
+            const invNo = String(r["Invoice No"] || r["Invoice Number"] || r["Inv No"] || "").trim();
+            if (!invNo) return;
+            const party = String(r["Supplier Name"] || r["Party Name"] || r["Trade Name"] || "Sundry Creditor").trim();
+            const taxable = round2(Number(r["Taxable Value"] || r["Taxable"] || 0) || 0);
+            const cgst = round2(Number(r["CGST"] || r["CGST Amount"] || 0) || 0);
+            const sgst = round2(Number(r["SGST"] || r["SGST Amount"] || 0) || 0);
+            const igst = round2(Number(r["IGST"] || r["IGST Amount"] || 0) || 0);
+            const total = round2(Number(r["Invoice Value"] || r["Total"] || (taxable + cgst + sgst + igst)) || 0);
+            const date = String(r["Invoice Date"] || r["Date"] || "01/04/2026").trim();
+            state.vouchers.unshift({
+              id: "g2a_" + Date.now() + "_" + idx,
+              voucherNo: invNo,
+              invoiceNo: invNo,
+              date,
+              type: "Purchase",
+              party,
+              lines: [{ itemName: "Purchase Goods", hsn: "9999", unit: "PCS", qty: 1, rate: taxable, gstRate: 18, taxable, cgst, sgst, igst, total }],
+              taxable, cgst, sgst, igst, roundOff: 0, total
+            });
+            imported++;
+          });
+          saveData();
+          refreshAllUI();
+          showToast(`Imported ${imported} Purchase bill(s) from "${sheetName}".`);
+        } catch {
+          showToast("Could not parse GSTR-2A file.", "error");
+        }
+        evt.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function generateTallyXml() {
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<ENVELOPE>\n  <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>\n  <BODY>\n    <IMPORTDATA>\n      <REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME></REQUESTDESC>\n      <REQUESTDATA>\n` +
+        state.vouchers.map(v => `        <TALLYMESSAGE><VOUCHER VCHTYPE="${escHtml(v.type)}" ACTION="Create"><DATE>${escHtml(v.date)}</DATE><VOUCHERNUMBER>${escHtml(v.voucherNo)}</VOUCHERNUMBER><PARTYLEDGERNAME>${escHtml(v.party)}</PARTYLEDGERNAME></VOUCHER></TALLYMESSAGE>`).join("\n") +
+        `\n      </REQUESTDATA>\n    </IMPORTDATA>\n  </BODY>\n</ENVELOPE>`;
+      document.getElementById("tally-xml-output").value = xml;
+      showToast("Tally XML generated.");
+    }
+
+    function downloadTallyXml() {
+      if (!document.getElementById("tally-xml-output").value) generateTallyXml();
+      const blob = new Blob([document.getElementById("tally-xml-output").value], { type: "application/xml" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${getActiveCompanyName().replace(/[^a-z0-9_-]/gi, "_")}_Tally.xml`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
+    }
+
+    function resetSampleData() {
+      askConfirmDelete(
+        `Are you sure you want to reset demo data for "${getActiveCompanyName()}"? Current items, parties, and bills in this company will be overwritten.`,
+        () => {
+          state = {
+            items: cloneDefault(DEFAULT_ITEMS),
+            parties: cloneDefault(DEFAULT_PARTIES),
+            vouchers: [],
+            taxConfig: { ...DEFAULT_TAX }
+          };
+          saveData();
+          refreshAllUI();
+          showToast("Demo data reset for active company.");
+        },
+        "Reset Demo Data",
+        "Yes, Reset"
+      );
+    }
+
+    document.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveData();
+        showToast("Saved to browser storage.");
+      }
+    });
+
+    document.addEventListener("DOMContentLoaded", () => {
+      initCompaniesAndLoad();
+      refreshAllUI();
+    });
+  </script>
+</body>
+</html>
