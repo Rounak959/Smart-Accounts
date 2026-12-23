@@ -636,7 +636,7 @@
     const ACTIVE_COMP_KEY = "sa_pro_active_comp_v2";
 
     // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BETWEEN THE QUOTES BELOW:
-    const CLOUD_SYNC_URL = "https://github.dev/Rounak959/Smart-Accounts";
+    const CLOUD_SYNC_URL = "https://script.google.com/macros/s/AKfycbxu9PzRS5iun1q5E7mCaEp2vEu-V-SQl5gXXeyXXebcUB9MtyM0PIcB4j0qfCD6BwaZ/exec";
     let cloudSaveTimer = null;
 
     const DEFAULT_ITEMS = [
@@ -678,7 +678,7 @@
     }
 
     function hasCloudUrl() {
-      return Boolean(CLOUD_SYNC_URL && !CLOUD_SYNC_URL.includes("https://github.dev/Rounak959/Smart-Accounts") && CLOUD_SYNC_URL.startsWith("https://"));
+      return Boolean(CLOUD_SYNC_URL && !CLOUD_SYNC_URL.includes("https://script.google.com/macros/s/AKfycbxu9PzRS5iun1q5E7mCaEp2vEu-V-SQl5gXXeyXXebcUB9MtyM0PIcB4j0qfCD6BwaZ/exec") && CLOUD_SYNC_URL.startsWith("https://"));
     }
 
     async function pullFromCloud(companyId = activeCompanyId, showFeedback = false) {
