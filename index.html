@@ -97,6 +97,12 @@
         </button>
 
         <p class="px-2 pt-3 pb-1 text-[10px] font-bold uppercase tracking-wider text-[#1a4388]">Operations</p>
+        <button type="button" onclick="switchTab('bankregistry')" data-tab="bankregistry" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-landmark w-4 text-center"></i> Bank Accounts Registry
+        </button>
+        <button type="button" onclick="switchTab('bankreceipt')" data-tab="bankreceipt" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
+          <i class="fa-solid fa-building-columns w-4 text-center"></i> Bank Receipt &amp; E-Way Split
+        </button>
         <button type="button" onclick="switchTab('clearance')" data-tab="clearance" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
           <i class="fa-solid fa-boxes-stacked w-4 text-center"></i> Smart Stock Clearance
         </button>
@@ -120,7 +126,7 @@
           <i class="fa-solid fa-book w-4 text-center"></i> Voucher Register
         </button>
         <button type="button" onclick="switchTab('gstr2a')" data-tab="gstr2a" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
-          <i class="fa-solid fa-file-import w-4 text-center"></i> GSTR-2A Purchase Importer
+          <i class="fa-solid fa-file-import w-4 text-center"></i> GSTR-2A / 2B Auto-Code
         </button>
         <button type="button" onclick="switchTab('connector')" data-tab="connector" class="nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-100">
           <i class="fa-solid fa-plug-circle-bolt w-4 text-center"></i> Tally XML &amp; Export
@@ -172,6 +178,42 @@
             </div>
           </div>
 
+          <!-- Dashboard Cash-in-Hand & Multi-Bank Summary -->
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Cash-in-Hand &amp; Registered Banks Overview</h3>
+                <p class="text-xs text-slate-500">All bank accounts generate sales into the common Voucher Register; unchecked ledgers (like Suspense) are skipped.</p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="switchTab('bankregistry')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">
+                  Manage Banks
+                </button>
+                <button type="button" onclick="switchTab('parties')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs font-semibold text-slate-800">
+                  Ledger Sales Checks
+                </button>
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs tabular-nums">
+              <div class="rounded-lg border border-amber-200 bg-amber-50/70 p-3">
+                <span class="text-[11px] text-amber-900 font-semibold">Cash-in-Hand</span>
+                <p id="dash-cash-in-hand" class="text-lg font-extrabold text-slate-900 mt-1">₹0.00</p>
+              </div>
+              <div class="rounded-lg border border-blue-200 bg-blue-50/70 p-3">
+                <span class="text-[11px] text-blue-900 font-semibold">Registered Banks (Opening)</span>
+                <p id="dash-banks-summary" class="text-lg font-extrabold text-blue-900 mt-1">0 Banks • ₹0.00</p>
+              </div>
+              <div class="rounded-lg border border-rose-200 bg-rose-50/70 p-3">
+                <span class="text-[11px] text-rose-900 font-semibold">Excluded / Suspense Ledgers</span>
+                <p id="dash-excluded-ledgers" class="text-lg font-extrabold text-rose-700 mt-1">0</p>
+              </div>
+              <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3">
+                <span class="text-[11px] text-emerald-900 font-semibold">Common Sales Vouchers</span>
+                <p id="dash-common-sales" class="text-lg font-extrabold text-emerald-700 mt-1">0</p>
+              </div>
+            </div>
+          </div>
+
           <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="px-5 py-3.5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <h3 class="text-sm font-bold text-slate-900">Recent Vouchers</h3>
@@ -195,6 +237,266 @@
                   </tr>
                 </thead>
                 <tbody id="dashboard-recent-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 1A. BANK ACCOUNTS REGISTRY (SEPARATE BANK PAGES -> COMMON SALES) -->
+        <section id="view-bankregistry" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Bank Accounts Registry</h3>
+                <p class="text-xs text-slate-500">Register each bank account separately with its own opening balance. Opening its receipt sheet loads that bank; all generated bills stay in one common Voucher Register.</p>
+              </div>
+              <button type="button" onclick="switchTab('register')" class="px-3.5 py-2 rounded-lg bg-[#1a4388] text-white text-xs font-semibold">
+                Open Common Voucher Register
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+              <input id="reg-bank-name" type="text" placeholder="Bank Name (e.g. HDFC Main) *" class="sm:col-span-2 px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
+              <input id="reg-bank-opening" type="number" placeholder="Opening Balance ₹" class="px-3 py-2 rounded-lg border border-slate-300 text-xs tabular-nums outline-none" />
+              <button type="button" onclick="registerBankAccount()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                + Register Bank Account
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-xl border border-slate-200 shadow-sm overflow-x-auto">
+            <table class="w-full text-left text-xs tabular-nums">
+              <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                <tr>
+                  <th class="px-4 py-2.5">Bank Account</th>
+                  <th class="px-4 py-2.5 text-right">Opening Balance</th>
+                  <th class="px-4 py-2.5 text-center">Receipt Sheet</th>
+                  <th class="px-4 py-2.5 text-center">Del</th>
+                </tr>
+              </thead>
+              <tbody id="bank-registry-tbody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- 1B. BANK RECEIPT & E-WAY BILL SPLITTER -->
+        <section id="view-bankreceipt" class="hidden fade-in space-y-5">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 class="text-sm font-bold text-slate-900">Tally Bank Receipt &amp; E-Way Bill Splitter</h3>
+                <p class="text-xs text-slate-500">Upload Tally Bank Statement / Receipt export (.xlsx/.csv) or enter receipts. Automatically separates Cash vs. UPI/Bank transfers, splits bills above your E-Way threshold (e.g. ₹50,000) into safe sub-bills (₹40k–₹49k), and assigns customizable ledgers &amp; items.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 shrink-0">
+                <select id="bnk-sheet-select" onchange="switchActiveBankSheet(this.value)" class="px-2.5 py-2 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-800 outline-none"></select>
+                <button type="button" onclick="downloadSampleBankTallyExcel()" class="px-3 py-2 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100">
+                  <i class="fa-solid fa-download mr-1"></i> Tally Bank Sample
+                </button>
+                <label class="px-3.5 py-2 rounded-lg bg-[#1a4388] hover:bg-blue-900 text-white text-xs font-semibold cursor-pointer">
+                  <i class="fa-solid fa-file-excel mr-1"></i> Upload Bank Sheet
+                  <input type="file" accept=".xlsx,.xls,.csv" onchange="uploadTallyBankFile(event)" class="hidden" />
+                </label>
+              </div>
+            </div>
+
+            <!-- Customizable Rules & Ledgers -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Bank Opening Balance (₹)</label>
+                <input id="bnk-opening-bal" type="number" value="0" oninput="recalcBankReceiptSummary()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-bold tabular-nums bg-white outline-none" />
+                <span class="text-[10px] text-slate-400">Shows total bank balance with receipts</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Billing Type Mode</label>
+                <select id="bnk-billing-type" onchange="renderBankReceiptsTable()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-semibold bg-white outline-none">
+                  <option value="ALL_RECEIPTS">All Non-Contra Receipts (UPI + Cash + Names)</option>
+                  <option value="UPI_ONLY">UPI Receipts Only</option>
+                  <option value="CASH_ONLY">Cash Receipts Only</option>
+                  <option value="NAMED_ONLY">Named / Party Entries Only</option>
+                  <option value="SELECTED_ONLY">Selected Rows Only (Checkbox)</option>
+                </select>
+                <span class="text-[10px] text-slate-400">Low-stock items (≤ 2) are auto-skipped</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">E-Way Limit &amp; Split Range (₹)</label>
+                <div class="flex gap-1">
+                  <input id="bnk-eway-limit" type="number" value="50000" min="1000" title="E-Way Threshold" class="w-1/3 px-2 py-2 rounded-lg border border-slate-300 text-xs font-bold tabular-nums outline-none" />
+                  <input id="bnk-split-min" type="number" value="40000" min="500" title="Split Min" class="w-1/3 px-2 py-2 rounded-lg border border-slate-300 text-xs tabular-nums outline-none" />
+                  <input id="bnk-split-max" type="number" value="48500" min="500" title="Split Max" class="w-1/3 px-2 py-2 rounded-lg border border-slate-300 text-xs tabular-nums outline-none" />
+                </div>
+                <span class="text-[10px] text-slate-400">Limit (50k) → Sub-bills (40k–48.5k)</span>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Invoice Prefix &amp; Start No.</label>
+                <div class="flex gap-1.5">
+                  <input id="bnk-prefix" type="text" value="BNK/" class="w-20 px-2.5 py-2 rounded-lg border border-slate-300 text-sm outline-none" />
+                  <input id="bnk-start-num" type="number" value="1" class="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 text-sm tabular-nums outline-none" />
+                </div>
+                <div class="flex items-center gap-3 mt-1">
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-700 cursor-pointer">
+                    <input id="bnk-enable-split" type="checkbox" checked class="rounded text-indigo-600" /> Auto-Split
+                  </label>
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-600 cursor-pointer">
+                    <input id="bnk-skip-contra" type="checkbox" checked class="rounded text-indigo-600" /> Skip Contra
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <!-- Cash-in-Hand & Monthly Cash Deposit / Withdrawal Guardrail -->
+            <div class="rounded-xl border border-amber-200 bg-amber-50/60 p-3.5 space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded bg-amber-200 text-amber-900 text-[10px] font-bold uppercase">Contra &amp; Cash Ledger</span>
+                  <span class="text-xs font-bold text-slate-800">Separate Cash Deposit &amp; Cash Withdrawal + Live Cash-in-Hand</span>
+                </div>
+                <span id="cash-health-badge" class="text-[11px] font-bold text-emerald-700">Cash Ledger Balanced</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-xs tabular-nums">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Opening Cash (₹)</label>
+                  <input id="cash-opening-bal" type="number" value="45000" oninput="recalcBankReceiptSummary()" class="w-full px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-semibold" />
+                </div>
+                <div class="bg-white rounded-lg border border-amber-200 px-2.5 py-1.5 flex flex-col justify-center">
+                  <span class="text-[10px] text-slate-500">Cash Dep (Contra)</span>
+                  <strong id="contra-dep-sum" class="text-sm font-extrabold text-blue-700">₹0.00</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-amber-200 px-2.5 py-1.5 flex flex-col justify-center">
+                  <span class="text-[10px] text-slate-500">Cash Wdl (Contra)</span>
+                  <strong id="contra-wdl-sum" class="text-sm font-extrabold text-indigo-700">₹0.00</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-amber-200 px-2.5 py-1.5 flex flex-col justify-center">
+                  <span class="text-[10px] text-slate-500">Cash Receipt Sales</span>
+                  <strong id="cash-sales-sum" class="text-sm font-extrabold text-emerald-700">₹0.00</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-amber-200 px-2.5 py-1.5 flex flex-col justify-center">
+                  <span class="text-[10px] text-slate-500">Bank + Receipts</span>
+                  <strong id="bank-total-bal" class="text-sm font-extrabold text-slate-900">₹0.00</strong>
+                </div>
+                <div class="bg-white rounded-lg border border-amber-200 px-2.5 py-1.5 flex flex-col justify-center">
+                  <span class="text-[10px] text-slate-500">Cash-in-Hand</span>
+                  <strong id="cash-projected-closing" class="text-sm font-extrabold text-slate-900">₹45,000.00</strong>
+                </div>
+              </div>
+            </div>
+
+            <!-- Customizable Ledger & Item Mapping -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2 border-t border-slate-100">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">UPI / Bank Transfer Ledger (Customizable)</label>
+                <input id="bnk-upi-ledger" type="text" list="bnk-ledger-datalist" value="UPI Clearing" onchange="saveBankRules()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Cash Receipt Ledger (Customizable)</label>
+                <input id="bnk-cash-ledger" type="text" list="bnk-ledger-datalist" value="Cash" onchange="saveBankRules()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Bank-to-Bank / NEFT Ledger</label>
+                <input id="bnk-neft-ledger" type="text" list="bnk-ledger-datalist" value="Bank Receipts" onchange="saveBankRules()" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-medium outline-none" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 mb-1">Item Selection (Tally Unit-Safe)</label>
+                <select id="bnk-item-mode" class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white outline-none"></select>
+              </div>
+              <datalist id="bnk-ledger-datalist"></datalist>
+            </div>
+
+            <!-- Quick Manual Test / Paste Entry Row -->
+            <div class="bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-wrap items-end gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Date (DD/MM/YYYY)</label>
+                <input id="bnk-man-date" type="text" value="01/04/2026" class="w-28 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Entry Type</label>
+                <select id="bnk-man-mode" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs">
+                  <option value="UPI">UPI Receipt (Sale)</option>
+                  <option value="CASH_SALE">Cash Receipt (Sale)</option>
+                  <option value="NAMED_PARTY">Named Party Receipt (Sale)</option>
+                  <option value="CONTRA_DEP">Contra: Cash Deposit</option>
+                  <option value="CONTRA_WDL">Contra: Cash Withdrawal</option>
+                </select>
+              </div>
+              <div class="flex-1 min-w-[160px]">
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Entry Name / Narration</label>
+                <input id="bnk-man-narr" type="text" placeholder="e.g. UPI - Ramesh or Cash Deposit" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-600 mb-1">Receipt Amount (₹)</label>
+                <input id="bnk-man-amt" type="number" placeholder="e.g. 100000" class="w-32 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold tabular-nums" />
+              </div>
+              <button type="button" onclick="addManualBankReceipt()" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                + Add Entry
+              </button>
+              <button type="button" onclick="loadDemoBankReceipts()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold">
+                Load Receipt + Contra Sample
+              </button>
+            </div>
+          </div>
+
+          <!-- Uploaded / Queued Bank Receipts Table -->
+          <div id="bnk-raw-card" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-900">1. Tally Receipt Entries (<span id="bnk-raw-count">0</span> Rows)</h4>
+                <p class="text-xs text-slate-500">Receipt Side Total: <strong id="bnk-raw-sum" class="text-emerald-700 tabular-nums">₹0.00</strong> • Contra Excluded: <strong id="bnk-contra-sum" class="text-amber-700 tabular-nums">₹0.00</strong></p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <input id="bnk-search-name" type="text" oninput="renderBankReceiptsTable()" placeholder="Search name / UPI / cash..." class="w-48 px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs outline-none" />
+                <button type="button" onclick="toggleSelectAllBankReceipts(true)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Select Shown</button>
+                <button type="button" onclick="toggleSelectAllBankReceipts(false)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Clear Sel</button>
+                <button type="button" onclick="clearBankReceiptsQueue()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Clear All</button>
+                <button type="button" onclick="processBankReceiptsToBills()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                  Split &amp; Generate Sale Bills <i class="fa-solid fa-wand-magic-sparkles ml-1"></i>
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-72">
+              <table class="w-full text-left text-xs tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-3 py-2 w-10 text-center">Sel</th>
+                    <th class="px-3 py-2">Date</th>
+                    <th class="px-3 py-2">Entry Category</th>
+                    <th class="px-3 py-2">Entry Name / Narration</th>
+                    <th class="px-3 py-2">Auto Ledger (Editable)</th>
+                    <th class="px-3 py-2 text-right">Receipt Amt</th>
+                    <th class="px-3 py-2 text-center">Split Status</th>
+                  </tr>
+                </thead>
+                <tbody id="bnk-raw-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Split Sale Bills Preview -->
+          <div id="bnk-preview-card" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-emerald-50/70 border-b border-emerald-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-900">2. Generated Sale Bills Preview (<span id="bnk-preview-count">0</span> Bills — All Under E-Way Limit)</h4>
+                <p class="text-xs text-slate-600">Exact Total: <strong id="bnk-preview-sum" class="text-emerald-700 tabular-nums">₹0.00</strong></p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="document.getElementById('bnk-preview-card').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Discard</button>
+                <button type="button" onclick="commitBankSplitBills()" class="px-4 py-1.5 rounded-lg bg-[#1a4388] hover:bg-blue-900 text-white text-xs font-semibold">
+                  Save All Bills to Register
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-80">
+              <table class="w-full text-left text-xs tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2">Voucher / Inv No.</th>
+                    <th class="px-4 py-2">Date</th>
+                    <th class="px-4 py-2">Mode</th>
+                    <th class="px-4 py-2">Ledger / Party</th>
+                    <th class="px-4 py-2">Items &amp; Rate</th>
+                    <th class="px-4 py-2 text-right">Taxable</th>
+                    <th class="px-4 py-2 text-right">GST</th>
+                    <th class="px-4 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="bnk-preview-tbody" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
           </div>
@@ -465,7 +767,7 @@
             <input id="party-name" type="text" placeholder="Party / Ledger Name *" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
             <select id="party-group" class="px-3 py-2 rounded-lg border border-slate-300 text-xs bg-white outline-none">
               <option>Cash-in-Hand</option><option>UPI Clearing</option><option>Bank Accounts</option>
-              <option>Sundry Debtors</option><option>Sundry Creditors</option>
+              <option>Sundry Debtors</option><option>Sundry Creditors</option><option>Suspense Account</option>
             </select>
             <input id="party-gstin" type="text" placeholder="GSTIN" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
             <input id="party-state" type="text" value="Assam" placeholder="State" class="px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
@@ -475,6 +777,7 @@
             <table class="w-full text-left text-xs tabular-nums">
               <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
                 <tr>
+                  <th class="px-4 py-2.5 text-center w-20">Cut Sale?</th>
                   <th class="px-4 py-2.5">Ledger</th><th class="px-4 py-2.5">Group</th><th class="px-4 py-2.5">GSTIN</th>
                   <th class="px-4 py-2.5">State</th><th class="px-4 py-2.5 text-center">Del</th>
                 </tr>
@@ -551,16 +854,74 @@
 
         <!-- 8. GSTR-2A PURCHASE IMPORTER -->
         <section id="view-gstr2a" class="hidden fade-in space-y-4">
-          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="bg-white rounded-xl p-5 border border-slate-200 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
               <div>
-                <h3 class="text-sm font-bold text-slate-900">GSTR-2A Purchase Importer (CompuDesk "Not in Rec" Support)</h3>
-                <p class="text-xs text-slate-500">Imports Purchase bills directly into your Purchase register with Voucher No. = Invoice No.</p>
+                <h3 class="text-sm font-bold text-slate-900">GSTR-2A / 2B Auto-Coding Purchase Importer</h3>
+                <p class="text-xs text-slate-500">Upload your raw GSTR-2A or GSTR-2B Excel/CSV directly—no manual pre-coding needed! Automatically detects GST portal headers, applies your Tax &amp; Item codes, creates missing supplier ledgers, and previews before saving.</p>
               </div>
-              <label class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
-                <i class="fa-solid fa-file-excel mr-1"></i> Choose GSTR-2A File (.xlsx/.csv)
+              <label class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer shrink-0">
+                <i class="fa-solid fa-file-excel mr-1"></i> Upload Raw GSTR-2A / 2B (.xlsx/.csv)
                 <input type="file" accept=".xlsx,.xls,.csv" onchange="importGstr2aFile(event)" class="hidden" />
               </label>
+            </div>
+
+            <!-- Auto-Code Rules for Raw 2A/2B -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Auto-Code Item / Purchase Ledger</label>
+                <select id="g2a-default-item" class="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white outline-none"></select>
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Home State (for CGST+SGST vs IGST)</label>
+                <input id="g2a-home-state" type="text" value="18-Assam" class="w-full px-3 py-2 rounded-lg border border-slate-300 outline-none" />
+              </div>
+              <div>
+                <label class="block font-semibold text-slate-700 mb-1">Purchase Ledger Code</label>
+                <input id="g2a-purchase-ledger" type="text" value="GST Purchase" class="w-full px-3 py-2 rounded-lg border border-slate-300 outline-none" />
+              </div>
+              <div class="flex flex-col justify-center gap-1.5 pt-1">
+                <label class="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                  <input id="g2a-auto-parties" type="checkbox" checked class="rounded text-indigo-600" /> Auto-Add Suppliers to Masters
+                </label>
+                <label class="inline-flex items-center gap-2 font-medium text-slate-700 cursor-pointer">
+                  <input id="g2a-auto-taxcode" type="checkbox" checked class="rounded text-indigo-600" /> Auto-Detect GST % from Tax/Value
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- GSTR-2A Auto-Coded Preview Table -->
+          <div id="g2a-preview-card" class="hidden bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 class="text-sm font-bold text-slate-900">Auto-Coded 2A / 2B Preview (<span id="g2a-preview-count">0</span> Purchase Bills)</h4>
+                <p class="text-xs text-slate-500">Taxable: <strong id="g2a-preview-taxable" class="text-slate-900 tabular-nums">₹0.00</strong> • Total: <strong id="g2a-preview-total" class="text-emerald-700 tabular-nums">₹0.00</strong></p>
+              </div>
+              <div class="flex gap-2">
+                <button type="button" onclick="pendingG2aBills=[]; document.getElementById('g2a-preview-card').classList.add('hidden')" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold">Discard</button>
+                <button type="button" onclick="commitGstr2aBills()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+                  Import All Coded Bills
+                </button>
+              </div>
+            </div>
+            <div class="overflow-x-auto max-h-80">
+              <table class="w-full text-left text-xs tabular-nums">
+                <thead class="bg-slate-50 text-slate-500 uppercase border-b border-slate-200">
+                  <tr>
+                    <th class="px-4 py-2">Invoice / Vch No.</th>
+                    <th class="px-4 py-2">Date</th>
+                    <th class="px-4 py-2">Supplier &amp; GSTIN</th>
+                    <th class="px-4 py-2">Applied Item / Tax Code</th>
+                    <th class="px-4 py-2 text-right">Taxable</th>
+                    <th class="px-4 py-2 text-right">CGST</th>
+                    <th class="px-4 py-2 text-right">SGST</th>
+                    <th class="px-4 py-2 text-right">IGST</th>
+                    <th class="px-4 py-2 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="g2a-preview-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
             </div>
           </div>
         </section>
@@ -636,7 +997,7 @@
     const ACTIVE_COMP_KEY = "sa_pro_active_comp_v2";
 
     // PASTE YOUR GOOGLE APPS SCRIPT WEB APP URL BETWEEN THE QUOTES BELOW:
-    const CLOUD_SYNC_URL = "https://script.google.com/macros/s/AKfycbxu9PzRS5iun1q5E7mCaEp2vEu-V-SQl5gXXeyXXebcUB9MtyM0PIcB4j0qfCD6BwaZ/exec";
+    const CLOUD_SYNC_URL = "PASTE_YOUR_WEB_APP_URL_HERE";
     let cloudSaveTimer = null;
 
     const DEFAULT_ITEMS = [
@@ -648,10 +1009,11 @@
     ];
 
     const DEFAULT_PARTIES = [
-      { id: "p1", name: "Cash", group: "Cash-in-Hand", gstin: "", state: "Assam" },
-      { id: "p2", name: "UPI Clearing", group: "UPI Clearing", gstin: "", state: "Assam" },
-      { id: "p3", name: "Kamakhya Infra Builders", group: "Sundry Debtors", gstin: "18AABCK4321F1Z5", state: "Assam" },
-      { id: "p4", name: "Brahmaputra Hardware Depot", group: "Sundry Creditors", gstin: "18AAACB9876M1Z2", state: "Assam" }
+      { id: "p1", name: "Cash", group: "Cash-in-Hand", gstin: "", state: "Assam", includeInSales: true },
+      { id: "p2", name: "UPI Clearing", group: "UPI Clearing", gstin: "", state: "Assam", includeInSales: true },
+      { id: "p3", name: "Kamakhya Infra Builders", group: "Sundry Debtors", gstin: "18AABCK4321F1Z5", state: "Assam", includeInSales: true },
+      { id: "p4", name: "Brahmaputra Hardware Depot", group: "Sundry Creditors", gstin: "18AAACB9876M1Z2", state: "Assam", includeInSales: true },
+      { id: "p5", name: "Suspense Account", group: "Suspense Account", gstin: "", state: "Assam", includeInSales: false }
     ];
 
     const DEFAULT_TAX = {
@@ -665,10 +1027,23 @@
 
     let companies = [];
     let activeCompanyId = "comp_default";
-    let state = { items: [], parties: [], vouchers: [], taxConfig: { ...DEFAULT_TAX } };
+    let state = { items: [], parties: [], vouchers: [], banks: [], taxConfig: { ...DEFAULT_TAX } };
+    let activeBankId = "";
     let pendingClearanceBills = [];
     let pendingRandBills = [];
+    let pendingBankReceipts = [];
+    let pendingBankSplitBills = [];
+    let pendingG2aBills = [];
     let pendingConfirmAction = null;
+    // Tally Unit Decimal Rules: Whole-number units NEVER get decimals (e.g. 20 BAG, never 20.45 BAG)
+    const DECIMAL_ALLOWED_UNITS = new Set(["KG", "KGS", "QTL", "TON", "MT", "MTR", "METER", "LTR", "LITRE", "CFT", "SQFT", "SQM", "GM", "GMS"]);
+    function isDecimalUnit(unit) {
+      return DECIMAL_ALLOWED_UNITS.has(String(unit || "").trim().toUpperCase());
+    }
+    function formatTallyQty(rawQty, unit) {
+      if (isDecimalUnit(unit)) return Math.max(0.01, round2(rawQty));
+      return Math.max(1, Math.round(rawQty));
+    }
 
     function setSyncBadge(text, cls) {
       const el = document.getElementById("sync-status-badge");
@@ -694,8 +1069,9 @@
         if (json && json.ok && json.data) {
           state = {
             items: Array.isArray(json.data.items) ? json.data.items : cloneDefault(DEFAULT_ITEMS),
-            parties: Array.isArray(json.data.parties) ? json.data.parties : cloneDefault(DEFAULT_PARTIES),
+            parties: Array.isArray(json.data.parties) ? normalizeParties(json.data.parties) : cloneDefault(DEFAULT_PARTIES),
             vouchers: Array.isArray(json.data.vouchers) ? json.data.vouchers : [],
+            banks: Array.isArray(json.data.banks) ? json.data.banks : [],
             taxConfig: { ...DEFAULT_TAX, ...(json.data.taxConfig || {}) }
           };
           localStorage.setItem(getCompanyStorageKey(companyId), JSON.stringify(state));
@@ -770,6 +1146,19 @@
     }
 
     function cloneDefault(obj) { return JSON.parse(JSON.stringify(obj)); }
+    function normalizeParties(list) {
+      return list.map(p => {
+        const isSuspense = /suspense/i.test(`${p.name || ""} ${p.group || ""}`);
+        return { ...p, includeInSales: typeof p.includeInSales === "boolean" ? p.includeInSales : !isSuspense };
+      });
+    }
+    function isLedgerExcludedFromSales(ledgerName) {
+      const clean = String(ledgerName || "").trim().toLowerCase();
+      if (!clean) return false;
+      if (/suspense/.test(clean)) return true;
+      const found = state.parties.find(p => String(p.name || "").trim().toLowerCase() === clean);
+      return found ? found.includeInSales === false : false;
+    }
     function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
     function fmtINR(n) { return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
     function escHtml(str) {
@@ -813,8 +1202,9 @@
           const parsed = JSON.parse(raw);
           state = {
             items: Array.isArray(parsed.items) ? parsed.items : cloneDefault(DEFAULT_ITEMS),
-            parties: Array.isArray(parsed.parties) ? parsed.parties : cloneDefault(DEFAULT_PARTIES),
+            parties: Array.isArray(parsed.parties) ? normalizeParties(parsed.parties) : cloneDefault(DEFAULT_PARTIES),
             vouchers: Array.isArray(parsed.vouchers) ? parsed.vouchers : [],
+            banks: Array.isArray(parsed.banks) ? parsed.banks : [],
             taxConfig: { ...DEFAULT_TAX, ...(parsed.taxConfig || {}) }
           };
         } else {
@@ -822,13 +1212,19 @@
             items: cloneDefault(DEFAULT_ITEMS),
             parties: cloneDefault(DEFAULT_PARTIES),
             vouchers: [],
+            banks: [],
             taxConfig: { ...DEFAULT_TAX }
           };
           saveData();
         }
       } catch {
-        state = { items: cloneDefault(DEFAULT_ITEMS), parties: cloneDefault(DEFAULT_PARTIES), vouchers: [], taxConfig: { ...DEFAULT_TAX } };
+        state = { items: cloneDefault(DEFAULT_ITEMS), parties: cloneDefault(DEFAULT_PARTIES), vouchers: [], banks: [], taxConfig: { ...DEFAULT_TAX } };
       }
+      if (!state.banks.length) {
+        state.banks = [{ id: "bnk_default", name: "Primary Bank Account", openingBalance: 0 }];
+      }
+      activeBankId = state.banks[0].id;
+      syncBankSheetSelector();
       const hdr = document.getElementById("header-company-name");
       if (hdr) hdr.textContent = getActiveCompanyName();
       renderCompanyList();
@@ -928,16 +1324,18 @@
     }
 
     function switchTab(tab) {
-      const views = ["dashboard", "clearance", "randomizer", "items", "parties", "taxes", "register", "gstr2a", "connector"];
+      const views = ["dashboard", "bankregistry", "bankreceipt", "clearance", "randomizer", "items", "parties", "taxes", "register", "gstr2a", "connector"];
       const meta = {
         dashboard: ["Dashboard", "Enterprise accounting overview & voucher activity"],
+        bankregistry: ["Bank Accounts Registry", "Register separate banks; all extracted receipt sales stay in one common register"],
+        bankreceipt: ["Bank Receipt & E-Way Splitter", "Split bank receipts ≥ ₹50,000 into sub-bills & separate Cash vs. UPI/Bank ledgers"],
         clearance: ["Smart Stock Clearance", "Multi-item stock clearance with Low-Stock Guard (Stock ≤ 2 blocked)"],
         randomizer: ["Entry Randomizer", "Generates realistic 2–4 item invoices (~5% single-item) across clustered dates"],
         items: ["Masters: Items", "Edit item rates, GST %, or adjust stock live"],
         parties: ["Masters: Parties & Ledgers", "Manage Cash, UPI, Sundry Debtors & Creditors"],
         taxes: ["Tax & Ledger Setup", "Configure Tally & GST ledger names"],
         register: ["Voucher Register", "View, filter, or bulk delete generated bills"],
-        gstr2a: ["GSTR-2A Purchase Importer", "Import GSTR-2A Excel/CSV directly into Purchase register"],
+        gstr2a: ["GSTR-2A / 2B Auto-Code Importer", "Auto-applies item & GST codes to raw GSTR-2A/2B Excel sheets"],
         connector: ["Tally XML & Export", "Generate Tally Prime XML or export Excel sheets"]
       };
       views.forEach(v => {
@@ -992,304 +1390,1380 @@
         const el = document.getElementById(id);
         if (el) el.innerHTML = partyOpts;
       });
+      const dl = document.getElementById("bnk-ledger-datalist");
+      if (dl) dl.innerHTML = state.parties.map(p => `<option value="${escHtml(p.name)}">`).join("");
+
+      const bnkItemEl = document.getElementById("bnk-item-mode");
+      if (bnkItemEl) {
+        const prev = bnkItemEl.value || "__MULTI_MIX__";
+        const availItems = state.items.filter(it => Number(it.stock) > 2);
+        bnkItemEl.innerHTML = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (Stock &gt; 2 Only)</option>` +
+          availItems.map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} [${escHtml(it.unit || "PCS")}] ₹${it.rate} (Stk:${it.stock})</option>`).join("");
+        bnkItemEl.value = [...bnkItemEl.options].some(o => o.value === prev) ? prev : "__MULTI_MIX__";
+      }
+      syncBankSheetSelector();
+
+      const g2aItemEl = document.getElementById("g2a-default-item");
+      if (g2aItemEl) {
+        const prevG = g2aItemEl.value || "__AUTO_CODE__";
+        g2aItemEl.innerHTML = `<option value="__AUTO_CODE__">★ Auto-Code by GST Rate (Purchase@5%/12%/18%/28%)</option>` +
+          state.items.map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} (HSN ${escHtml(it.hsn || "9999")} • ${it.gst}%)</option>`).join("");
+        g2aItemEl.value = [...g2aItemEl.options].some(o => o.value === prevG) ? prevG : "__AUTO_CODE__";
+      }
       filterRandomizerItems();
     }
 
-    function filterRandomizerItems() {
-      const randItemEl = document.getElementById("rand-item");
-      if (!randItemEl) return;
-      const prevVal = randItemEl.value || "__MULTI_MIX__";
-      const q = (document.getElementById("rand-item-search")?.value || "").trim().toLowerCase();
-      const matchingItems = state.items.filter(it =>
-        !q || String(it.name || "").toLowerCase().includes(q) || String(it.hsn || "").toLowerCase().includes(q)
-      );
-      const pinnedMixOption = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (2–4 items/bill)</option>`;
-      const itemOptions = matchingItems.map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} (₹${it.rate})</option>`).join("");
-      randItemEl.innerHTML = pinnedMixOption + itemOptions;
-      randItemEl.value = [...randItemEl.options].some(o => o.value === prevVal) ? prevVal : "__MULTI_MIX__";
+    function recalcBankReceiptSummary() {
+      const bankOpening = Number(document.getElementById("bnk-opening-bal")?.value) || 0;
+      const cashOpening = Number(document.getElementById("cash-opening-bal")?.value) || 0;
+
+      const contraDep = round2(pendingBankReceipts.filter(r => r.mode === "CONTRA_DEP").reduce((s, r) => s + r.amount, 0));
+      const contraWdl = round2(pendingBankReceipts.filter(r => r.mode === "CONTRA_WDL").reduce((s, r) => s + r.amount, 0));
+      const cashSales = round2(pendingBankReceipts.filter(r => r.mode === "CASH_SALE").reduce((s, r) => s + r.amount, 0));
+      const receiptSideTotal = round2(pendingBankReceipts.filter(r => !isContraMode(r.mode)).reduce((s, r) => s + r.amount, 0));
+
+      const bankTotal = round2(bankOpening + receiptSideTotal + contraDep - contraWdl);
+      const cashInHand = round2(cashOpening + cashSales + contraWdl - contraDep);
+
+      const depEl = document.getElementById("contra-dep-sum");
+      const wdlEl = document.getElementById("contra-wdl-sum");
+      const csEl = document.getElementById("cash-sales-sum");
+      const bnkEl = document.getElementById("bank-total-bal");
+      const cashEl = document.getElementById("cash-projected-closing");
+      const badgeEl = document.getElementById("cash-health-badge");
+
+      if (depEl) depEl.textContent = fmtINR(contraDep);
+      if (wdlEl) wdlEl.textContent = fmtINR(contraWdl);
+      if (csEl) csEl.textContent = fmtINR(cashSales);
+      if (bnkEl) bnkEl.textContent = fmtINR(bankTotal);
+      if (cashEl) cashEl.textContent = fmtINR(cashInHand);
+
+      if (badgeEl) {
+        if (cashInHand < 0) {
+          badgeEl.textContent = `Cash-in-Hand Short (${fmtINR(cashInHand)}) — Check Cash Sales / Wdl`;
+          badgeEl.className = "text-[11px] font-bold text-rose-700";
+        } else {
+          badgeEl.textContent = `Cash-in-Hand: ${fmtINR(cashInHand)} • Bank Total: ${fmtINR(bankTotal)}`;
+          badgeEl.className = "text-[11px] font-bold text-emerald-700";
+        }
+      }
+      return { bankOpening, cashOpening, contraDep, contraWdl, cashSales, receiptSideTotal, bankTotal, cashInHand };
     }
 
-    function refreshAllUI() {
-      populateSelects();
-      renderDashboard();
-      renderMasters();
-      renderClearanceChecklist();
-      renderRegister();
-      renderTaxPage();
+    function saveBankRules() {
+      const customLedgers = [
+        document.getElementById("bnk-upi-ledger")?.value,
+        document.getElementById("bnk-cash-ledger")?.value,
+        document.getElementById("bnk-neft-ledger")?.value
+      ].map(s => String(s || "").trim()).filter(Boolean);
+      let added = false;
+      customLedgers.forEach(name => {
+        if (!state.parties.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+          const grp = /cash/i.test(name) ? "Cash-in-Hand" : (/upi/i.test(name) ? "UPI Clearing" : "Sundry Debtors");
+          state.parties.push({ id: "p_bnk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5), name, group: grp, gstin: "", state: "Assam" });
+          added = true;
+        }
+      });
+      if (added) {
+        saveData();
+        populateSelects();
+        renderMasters();
+      }
+    }
+
+    function detectBankReceiptMode(narration, vchType = "", isCredit = false) {
+      const txt = `${narration} ${vchType}`.toLowerCase();
+      if (/contra|cash\s*dep|by\s*cash|cdm|cash\s*deposit/.test(txt)) return "CONTRA_DEP";
+      if (/atm|cash\s*wdl|self\s*chq|to\s*cash|cash\s*withdraw/.test(txt)) return isCredit ? "CONTRA_WDL" : "CONTRA_DEP";
+      if (isCredit) return "CONTRA_WDL";
+      if (/\bcash\b|counter\s*cash/.test(txt)) return "CASH_SALE";
+      if (/upi|gpay|phonepe|paytm|bhim|qr|imps/.test(txt)) return "UPI";
+      return "NAMED_PARTY";
+    }
+
+    function isContraMode(mode) {
+      return mode === "CONTRA_DEP" || mode === "CONTRA_WDL";
+    }
+
+    function extractPartyNameFromEntry(narration, mode) {
+      const clean = String(narration || "").replace(/^(upi|neft|rtgs|imps)[\/:\-\s\d]*/i, "").trim();
+      if (mode === "CONTRA_DEP") return "Cash Deposit";
+      if (mode === "CONTRA_WDL") return "Cash Withdrawal";
+      if (mode === "CASH_SALE") return (document.getElementById("bnk-cash-ledger")?.value || "Cash").trim();
+      if (mode === "UPI") return clean || (document.getElementById("bnk-upi-ledger")?.value || "UPI Clearing").trim();
+      return clean || (document.getElementById("bnk-neft-ledger")?.value || "Bank Receipts").trim();
+    }
+
+    function getDefaultLedgerForMode(mode, narration = "") {
+      if (mode === "CONTRA_DEP") return "Cash Deposit";
+      if (mode === "CONTRA_WDL") return "Cash Withdrawal";
+      if (mode === "CASH_SALE") return (document.getElementById("bnk-cash-ledger")?.value || "Cash").trim();
+      if (mode === "UPI") return (document.getElementById("bnk-upi-ledger")?.value || "UPI Clearing").trim();
+      return extractPartyNameFromEntry(narration, mode);
+    }
+
+    function addManualBankReceipt() {
+      const date = (document.getElementById("bnk-man-date")?.value || "01/04/2026").trim();
+      const mode = document.getElementById("bnk-man-mode")?.value || "UPI";
+      const narr = (document.getElementById("bnk-man-narr")?.value || getDefaultLedgerForMode(mode)).trim();
+      const amt = round2(Number(document.getElementById("bnk-man-amt")?.value) || 0);
+      if (amt <= 0) { showToast("Enter a receipt amount greater than 0.", "error"); return; }
+      saveBankRules();
+      pendingBankReceipts.push({
+        id: "br_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+        bankId: activeBankId,
+        bankName: getActiveBankName(),
+        date, mode, narration: narr, ledger: getDefaultLedgerForMode(mode, narr), amount: amt, selected: true
+      });
+      document.getElementById("bnk-man-amt").value = "";
+      renderBankReceiptsTable();
+      recalcBankReceiptSummary();
+      showToast(`Added ${narr} (${fmtINR(amt)}).`);
+    }
+
+    function loadDemoBankReceipts() {
+      saveBankRules();
+      const activeBankName = getActiveBankName();
+      const samples = [
+        { date: "01/04/2026", mode: "UPI", narration: "UPI - Rajesh Traders", amount: 30 },
+        { date: "01/04/2026", mode: "CASH_SALE", narration: "Cash Receipt Counter", amount: 50 },
+        { date: "01/04/2026", mode: "CONTRA_DEP", narration: "Cash Deposit (Contra)", amount: 50000 },
+        { date: "01/04/2026", mode: "CONTRA_WDL", narration: "Cash Withdrawal (Contra)", amount: 15000 },
+        { date: "01/04/2026", mode: "NAMED_PARTY", narration: "Maa Durga Hardware", amount: 100000 }
+      ];
+      pendingBankReceipts = samples.map((s, i) => ({
+        id: "br_demo_" + Date.now() + "_" + i,
+        bankId: activeBankId,
+        bankName: activeBankName,
+        date: s.date, mode: s.mode, narration: s.narration,
+        ledger: getDefaultLedgerForMode(s.mode, s.narration), amount: s.amount, selected: !isContraMode(s.mode)
+      }));
+      renderBankReceiptsTable();
+      recalcBankReceiptSummary();
+      showToast("Loaded receipt sample with separate Cash Dep & Cash Wdl contra entries.");
+    }
+
+    function downloadSampleBankTallyExcel() {
+      if (typeof XLSX === "undefined") return;
+      const sample = [
+        { "Date": "01/04/2026", "Ledger Name": "UPI - Rajesh Traders", "Voucher Type": "Receipt", "Receipt": 30 },
+        { "Date": "01/04/2026", "Ledger Name": "Cash Receipt", "Voucher Type": "Receipt", "Receipt": 50 },
+        { "Date": "01/04/2026", "Ledger Name": "Cash Deposit", "Voucher Type": "Contra", "Receipt": 50000 },
+        { "Date": "01/04/2026", "Ledger Name": "Cash Withdrawal", "Voucher Type": "Contra", "Receipt": 15000 },
+        { "Date": "01/04/2026", "Ledger Name": "Maa Durga Hardware", "Voucher Type": "Receipt", "Receipt": 100000 }
+      ];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Tally_Receipts");
+      const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = "Tally_Receipt_Entries_Sample.xlsx"; document.body.appendChild(a); a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
+    }
+
+    function normalizeExcelDate(raw) {
+      if (typeof raw === "number" && raw > 20000) {
+        const dt = new Date(Math.round((raw - 25569) * 86400 * 1000));
+        return formatDDMMYYYY(dt);
+      }
+      const s = String(raw || "").trim();
+      if (!s) return "01/04/2026";
+      const iso = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})/);
+      if (iso) return `${iso[3].padStart(2, "0")}/${iso[2].padStart(2, "0")}/${iso[1]}`;
+      const dmy = s.match(/^(\d{1,2})[\/\-]([A-Za-z]{3}|\d{1,2})[\/\-](\d{2,4})/);
+      if (dmy) {
+        const months = { jan: "01", feb: "02", mar: "03", apr: "04", may: "05", jun: "06", jul: "07", aug: "08", sep: "09", oct: "10", nov: "11", dec: "12" };
+        const mm = months[dmy[2].toLowerCase()] || dmy[2].padStart(2, "0");
+        const yyyy = dmy[3].length === 2 ? "20" + dmy[3] : dmy[3];
+        return `${dmy[1].padStart(2, "0")}/${mm}/${yyyy}`;
+      }
+      return s;
+    }
+
+    function uploadTallyBankFile(evt) {
+      const file = evt.target.files?.[0];
+      if (!file) return;
+      saveBankRules();
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
+          const rawMatrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+          let headerIdx = rawMatrix.findIndex(row => row.some(c => /particulars|narration|ledger|name|vch\s*type|voucher\s*type|receipt|debit/i.test(String(c))));
+          if (headerIdx < 0) headerIdx = 0;
+          const headers = rawMatrix[headerIdx].map(h => String(h || "").trim());
+          let parsedCount = 0;
+
+          for (let i = headerIdx + 1; i < rawMatrix.length; i++) {
+            const row = rawMatrix[i];
+            if (!row || !row.length) continue;
+            const obj = {};
+            headers.forEach((h, idx) => { obj[h.toLowerCase()] = row[idx]; });
+
+            const narr = String(obj["ledger name"] || obj["particulars"] || obj["narration"] || obj["party"] || obj["name"] || row[1] || "").trim();
+            if (!narr || /opening balance|closing balance|grand total|carried forward|brought forward/i.test(narr)) continue;
+
+            const vchType = String(obj["voucher type"] || obj["vch type"] || obj["type"] || "").trim();
+            if (vchType && /payment|journal/i.test(vchType)) continue;
+
+            const receiptVal = Number(String(obj["receipt"] ?? obj["debit"] ?? obj["deposit"] ?? obj["dr"] ?? "").replace(/,/g, "")) || 0;
+            const creditVal = Number(String(obj["credit"] ?? obj["withdrawal"] ?? obj["cr"] ?? "").replace(/,/g, "")) || 0;
+            const fallbackAmt = Number(String(obj["amount"] ?? "").replace(/,/g, "")) || 0;
+
+            let amt = round2(receiptVal > 0 ? receiptVal : fallbackAmt);
+            let isCredit = false;
+            if (amt <= 0 && creditVal > 0 && /contra|atm|cash|wdl|withdraw/i.test(`${narr} ${vchType}`)) {
+              amt = round2(creditVal);
+              isCredit = true;
+            }
+            if (amt <= 0) continue;
+
+            const dateStr = normalizeExcelDate(obj["date"] || obj["vch date"] || row[0]);
+            const mode = detectBankReceiptMode(narr, vchType, isCredit);
+            pendingBankReceipts.push({
+              id: "br_imp_" + Date.now() + "_" + i,
+              bankId: activeBankId,
+              bankName: getActiveBankName(),
+              date: dateStr,
+              mode,
+              narration: narr,
+              ledger: getDefaultLedgerForMode(mode, narr),
+              amount: amt,
+              selected: !isContraMode(mode)
+            });
+            parsedCount++;
+          }
+          renderBankReceiptsTable();
+          recalcBankReceiptSummary();
+          showToast(parsedCount ? `Loaded ${parsedCount} Tally receipt/contra entry(s) into ${getActiveBankName()}.` : "No receipt/contra rows found in file.", parsedCount ? "success" : "error");
+        } catch {
+          showToast("Could not read Tally export file.", "error");
+        }
+        evt.target.value = "";
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function updateBankReceiptLedger(id, newLedger) {
+      const rec = pendingBankReceipts.find(r => r.id === id);
+      if (rec) rec.ledger = String(newLedger || "").trim() || rec.ledger;
+    }
+
+    function toggleBankReceiptMode(id, newMode) {
+      const rec = pendingBankReceipts.find(r => r.id === id);
+      if (!rec) return;
+      rec.mode = newMode;
+      rec.ledger = getDefaultLedgerForMode(newMode, rec.narration);
+      if (isContraMode(newMode)) rec.selected = false;
+      renderBankReceiptsTable();
+      recalcBankReceiptSummary();
+    }
+
+    function toggleBankReceiptSelected(id, checked) {
+      const rec = pendingBankReceipts.find(r => r.id === id);
+      if (rec) rec.selected = !!checked;
+    }
+
+    function getFilteredBankReceipts() {
+      const q = (document.getElementById("bnk-search-name")?.value || "").trim().toLowerCase();
+      return pendingBankReceipts.filter(r => {
+        const matchesBank = !activeBankId || !r.bankId || r.bankId === activeBankId;
+        if (!matchesBank) return false;
+        if (!q) return true;
+        return String(r.narration || "").toLowerCase().includes(q) || String(r.ledger || "").toLowerCase().includes(q) || String(r.mode || "").toLowerCase().includes(q);
+      });
+    }
+
+    function toggleSelectAllBankReceipts(selectVal) {
+      const visibleIds = new Set(getFilteredBankReceipts().map(r => r.id));
+      pendingBankReceipts.forEach(r => {
+        if (visibleIds.has(r.id) && !isContraMode(r.mode)) r.selected = selectVal;
+      });
+      renderBankReceiptsTable();
+    }
+
+    function clearBankReceiptsQueue() {
+      pendingBankReceipts = [];
+      pendingBankSplitBills = [];
+      document.getElementById("bnk-raw-card")?.classList.add("hidden");
+      document.getElementById("bnk-preview-card")?.classList.add("hidden");
+      recalcBankReceiptSummary();
+    }
+
+    function renderBankReceiptsTable() {
+      const card = document.getElementById("bnk-raw-card");
+      const tbody = document.getElementById("bnk-raw-tbody");
+      if (!card || !tbody) return;
+      if (!pendingBankReceipts.length) { card.classList.add("hidden"); return; }
+
+      const limit = Math.max(1000, Number(document.getElementById("bnk-eway-limit")?.value) || 50000);
+      const enableSplit = !!document.getElementById("bnk-enable-split")?.checked;
+      const skipContra = !!document.getElementById("bnk-skip-contra")?.checked;
+      const rows = getFilteredBankReceipts();
+
+      const receiptSum = round2(rows.filter(r => !isContraMode(r.mode)).reduce((s, r) => s + r.amount, 0));
+      const contraSum = round2(rows.filter(r => isContraMode(r.mode)).reduce((s, r) => s + r.amount, 0));
+
+      document.getElementById("bnk-raw-count").textContent = rows.length;
+      document.getElementById("bnk-raw-sum").textContent = fmtINR(receiptSum);
+      const contraEl = document.getElementById("bnk-contra-sum");
+      if (contraEl) contraEl.textContent = fmtINR(contraSum);
+
+      tbody.innerHTML = rows.map(r => {
+        const contra = isContraMode(r.mode);
+        const willSplit = !contra && enableSplit && r.amount >= limit;
+        const rowBg = contra ? "bg-amber-50/70" : "hover:bg-slate-50";
+        return `
+          <tr class="${rowBg}">
+            <td class="px-3 py-2 text-center">
+              <input type="checkbox" ${r.selected ? "checked" : ""} ${contra && skipContra ? "disabled" : ""} onchange="toggleBankReceiptSelected('${escHtml(r.id)}', this.checked)" class="rounded text-indigo-600" />
+            </td>
+            <td class="px-3 py-2">${escHtml(r.date)}</td>
+            <td class="px-3 py-2">
+              <select onchange="toggleBankReceiptMode('${escHtml(r.id)}', this.value)" class="px-2 py-1 rounded border border-slate-300 text-[11px] font-bold bg-white">
+                <option value="UPI" ${r.mode === "UPI" ? "selected" : ""}>UPI Receipt</option>
+                <option value="CASH_SALE" ${r.mode === "CASH_SALE" ? "selected" : ""}>Cash Receipt</option>
+                <option value="NAMED_PARTY" ${r.mode === "NAMED_PARTY" ? "selected" : ""}>Named Entry</option>
+                <option value="CONTRA_DEP" ${r.mode === "CONTRA_DEP" ? "selected" : ""}>Contra: Cash Dep</option>
+                <option value="CONTRA_WDL" ${r.mode === "CONTRA_WDL" ? "selected" : ""}>Contra: Cash Wdl</option>
+              </select>
+            </td>
+            <td class="px-3 py-2 text-slate-800 font-medium max-w-xs truncate" title="${escHtml(r.narration)}">${escHtml(r.narration)}</td>
+            <td class="px-3 py-2">
+              <input type="text" list="bnk-ledger-datalist" value="${escHtml(r.ledger)}" onchange="updateBankReceiptLedger('${escHtml(r.id)}', this.value)" class="w-40 px-2 py-1 rounded border border-slate-300 text-xs font-medium bg-white" />
+            </td>
+            <td class="px-3 py-2 text-right font-bold">${r.amount.toFixed(2)}</td>
+            <td class="px-3 py-2 text-center">
+              ${contra
+                ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-200 text-amber-900">${r.mode === "CONTRA_DEP" ? "Contra Dep" : "Contra Wdl"}</span>`
+                : `<span class="px-2 py-0.5 rounded text-[10px] font-semibold ${willSplit ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}">${willSplit ? `Split (< ₹${limit.toLocaleString("en-IN")})` : "Single Bill"}</span>`
+              }
+            </td>
+          </tr>
+        `;
+      }).join("");
+      card.classList.remove("hidden");
+    }
+
+    function splitAmountUnderLimit(totalAmount, enableSplit, limit, minChunk, maxChunk) {
+      if (!enableSplit || totalAmount < limit) return [round2(totalAmount)];
+      const safeMax = Math.min(limit - 1, Math.max(minChunk, maxChunk));
+      const safeMin = Math.min(safeMax, Math.max(500, minChunk));
+      const parts = [];
+      let rem = round2(totalAmount);
+
+      while (rem >= limit) {
+        let chunk = round2(safeMin + Math.random() * (safeMax - safeMin));
+        if (rem - chunk > 0 && rem - chunk < safeMin * 0.5 && rem <= safeMax * 2) {
+          chunk = round2(rem / 2);
+        }
+        parts.push(chunk);
+        rem = round2(rem - chunk);
+      }
+      if (rem > 0) parts.push(rem);
+      return parts;
+    }
+
+    function buildExactBillLines(targetGross, pool) {
+      const target = round2(targetGross);
+      if (!pool.length || target <= 0) return [];
+
+      // Try multiple item combinations so the final line can match targetGross with 0 round-off
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const shuffled = [...pool].sort(() => Math.random() - 0.5);
+        const count = shuffled.length >= 2 && target >= 1500
+          ? Math.min(shuffled.length, 2 + Math.floor(Math.random() * 2))
+          : 1;
+        const picked = shuffled.slice(0, count);
+        const lines = [];
+        let remGross = target;
+        let ok = true;
+
+        picked.forEach((it, idx) => {
+          const isLast = idx === picked.length - 1;
+          const gstRate = Number(it.gst) || 0;
+          const stdRate = Math.max(1, Number(it.rate) || 100);
+          const unitStr = it.unit || "PCS";
+          const grossFactor = 1 + gstRate / 100;
+
+          if (isLast) {
+            // Exact reverse-GST calculation on remaining amount -> zero round-off
+            const lineTotal = round2(remGross);
+            const taxable = round2(lineTotal / grossFactor);
+            const gstAmt = round2(lineTotal - taxable);
+            const cgst = round2(gstAmt / 2);
+            const sgst = round2(gstAmt - cgst);
+            const rawQty = taxable / stdRate;
+            const qty = isDecimalUnit(unitStr) ? Math.max(0.01, round2(rawQty)) : Math.max(1, Math.round(rawQty));
+            const effectiveRate = qty > 0 ? round2(taxable / qty) : stdRate;
+            if (!isDecimalUnit(unitStr) && Math.abs(effectiveRate * qty - taxable) > 0.05 && picked.length > 1) {
+              ok = false;
+            }
+            remGross = 0;
+            lines.push({
+              itemId: it.id,
+              itemName: it.name,
+              hsn: it.hsn || "",
+              unit: unitStr,
+              qty,
+              rate: effectiveRate,
+              gstRate,
+              taxable,
+              cgst,
+              sgst,
+              igst: 0,
+              total: lineTotal
+            });
+            return;
+          }
+
+          const share = round2(remGross * (0.28 + Math.random() * 0.42));
+          const qty = formatTallyQty((share / grossFactor) / stdRate, unitStr);
+          const taxable = round2(qty * stdRate);
+          const gstAmt = round2(taxable * (gstRate / 100));
+          const lineTotal = round2(taxable + gstAmt);
+          if (lineTotal >= remGross) {
+            ok = false;
+            return;
+          }
+          const cgst = round2(gstAmt / 2);
+          const sgst = round2(gstAmt - cgst);
+          remGross = round2(remGross - lineTotal);
+
+          lines.push({
+            itemId: it.id,
+            itemName: it.name,
+            hsn: it.hsn || "",
+            unit: unitStr,
+            qty,
+            rate: stdRate,
+            gstRate,
+            taxable,
+            cgst,
+            sgst,
+            igst: 0,
+            total: lineTotal
+          });
+        });
+
+        const sumTotal = round2(lines.reduce((s, l) => s + l.total, 0));
+        if (ok && sumTotal === target) return lines;
+      }
+
+      // Deterministic single-item exact fallback (taxable + CGST + SGST = exact target, roundOff = 0)
+      const fallbackItem = pool[0];
+      const gstRate = Number(fallbackItem.gst) || 0;
+      const stdRate = Math.max(1, Number(fallbackItem.rate) || 100);
+      const unitStr = fallbackItem.unit || "PCS";
+      const grossFactor = 1 + gstRate / 100;
+      const taxable = round2(target / grossFactor);
+      const gstAmt = round2(target - taxable);
+      const cgst = round2(gstAmt / 2);
+      const sgst = round2(gstAmt - cgst);
+      const rawQty = taxable / stdRate;
+      const qty = isDecimalUnit(unitStr) ? Math.max(0.01, round2(rawQty)) : Math.max(1, Math.round(rawQty));
+
+      return [{
+        itemId: fallbackItem.id,
+        itemName: fallbackItem.name,
+        hsn: fallbackItem.hsn || "",
+        unit: unitStr,
+        qty,
+        rate: qty > 0 ? round2(taxable / qty) : stdRate,
+        gstRate,
+        taxable,
+        cgst,
+        sgst,
+        igst: 0,
+          total: round2(taxable + cgst + sgst)
+        }];
+    }
+
+    function generateRandomizedBills() {
+      const prefix = (document.getElementById("rand-vch-prefix")?.value || "SA/").trim();
+      const startNum = parseInt(document.getElementById("rand-vch-num")?.value, 10) || 101;
+      const target = Math.max(100, Number(document.getElementById("rand-target")?.value) || 150000);
+      const minBill = Math.max(100, Number(document.getElementById("rand-min")?.value) || 2000);
+      const maxBill = Math.max(minBill, Number(document.getElementById("rand-max")?.value) || 9900);
+      const party = document.getElementById("rand-party")?.value || "Cash";
+      const dateStart = document.getElementById("rand-date-start")?.value || "01/04/2026";
+      const dateEnd = document.getElementById("rand-date-end")?.value || "30/04/2026";
+      const cluster = !!document.getElementById("rand-cluster-dates")?.checked;
+      const selectedItemId = document.getElementById("rand-item")?.value || "__MULTI_MIX__";
+
+      const activePool = state.items.filter(it => Number(it.stock) > 2);
+      const pool = activePool.length ? activePool : state.items;
+      if (!pool.length) {
+        showToast("Add inventory items first.", "error");
+        return;
+      }
+
+      const chosenPool = selectedItemId === "__MULTI_MIX__"
+        ? pool
+        : pool.filter(it => String(it.id) === String(selectedItemId));
+      const itemPool = chosenPool.length ? chosenPool : pool;
+
+      const amounts = [];
+      let rem = round2(target);
+      while (rem > 0) {
+        const chunk = rem <= maxBill ? rem : round2(Math.min(rem, minBill + Math.random() * (maxBill - minBill)));
+        amounts.push(chunk);
+        rem = round2(rem - chunk);
+      }
+
+      const dates = buildClusteredDates(dateStart, dateEnd, amounts.length, cluster);
+      let seq = startNum;
+      pendingRandBills = amounts.map((amt, idx) => {
+        const vchNo = `${prefix}${String(seq++).padStart(3, "0")}`;
+        const lines = buildExactBillLines(amt, itemPool);
+        const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
+        const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
+        const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
+        const exactTotal = round2(taxable + cgst + sgst);
+        return {
+          id: "randv_" + Date.now() + "_" + idx,
+          voucherNo: vchNo,
+          invoiceNo: vchNo,
+          date: dates[idx] || dateStart,
+          type: "Sales",
+          party,
+          lines,
+          taxable,
+          cgst,
+          sgst,
+          igst: 0,
+          roundOff: 0,
+          total: exactTotal
+        };
+      });
+
+      const sumTotal = round2(pendingRandBills.reduce((s, b) => s + b.total, 0));
+      const countEl = document.getElementById("rand-preview-count");
+      const sumEl = document.getElementById("rand-preview-sum");
+      const tbody = document.getElementById("rand-preview-tbody");
+      const card = document.getElementById("rand-preview-card");
+      if (countEl) countEl.textContent = pendingRandBills.length;
+      if (sumEl) sumEl.textContent = fmtINR(sumTotal);
+      if (tbody) {
+        tbody.innerHTML = pendingRandBills.map(b => {
+          const itemSummary = (b.lines || []).map(l => `${escHtml(l.itemName)} (${l.qty} ${escHtml(l.unit || "PCS")})`).join(", ");
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
+              <td class="px-4 py-2">${escHtml(b.date)}</td>
+              <td class="px-4 py-2">${escHtml(b.party)}</td>
+              <td class="px-4 py-2 text-slate-600">${itemSummary}</td>
+              <td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td>
+              <td class="px-4 py-2 text-right font-bold">${b.total.toFixed(2)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+      if (card) card.classList.remove("hidden");
+    }
+
+    function commitRandPreview() {
+      if (!pendingRandBills.length) return;
+      state.vouchers = [...pendingRandBills, ...state.vouchers];
+      const count = pendingRandBills.length;
+      pendingRandBills = [];
+      document.getElementById("rand-preview-card")?.classList.add("hidden");
+      saveData();
+      refreshAllUI();
+      showToast(`Saved ${count} randomized bill(s) to Voucher Register.`);
+    }
+
+    function processBankReceiptsToBills() {
+      const limit = Math.max(1000, Number(document.getElementById("bnk-eway-limit")?.value) || 50000);
+      const splitMin = Math.max(500, Number(document.getElementById("bnk-split-min")?.value) || 40000);
+      const splitMax = Math.max(splitMin, Number(document.getElementById("bnk-split-max")?.value) || 48500);
+      const enableSplit = !!document.getElementById("bnk-enable-split")?.checked;
+      const skipContra = !!document.getElementById("bnk-skip-contra")?.checked;
+      const billingType = document.getElementById("bnk-billing-type")?.value || "ALL_RECEIPTS";
+      const prefix = (document.getElementById("bnk-prefix")?.value || "BNK/").trim();
+      let seq = parseInt(document.getElementById("bnk-start-num")?.value, 10) || 1;
+      const selectedItemMode = document.getElementById("bnk-item-mode")?.value || "__MULTI_MIX__";
+
+      const availableItems = state.items.filter(it => Number(it.stock) > 2);
+      const itemPool = availableItems.length ? availableItems : state.items;
+      if (!itemPool.length) {
+        showToast("No items with stock > 2 available for billing.", "error");
+        return;
+      }
+
+      const activePool = selectedItemMode === "__MULTI_MIX__"
+        ? itemPool
+        : itemPool.filter(it => String(it.id) === String(selectedItemMode));
+      const finalPool = activePool.length ? activePool : itemPool;
+
+      const eligible = pendingBankReceipts.filter(rec => {
+        if (activeBankId && rec.bankId && rec.bankId !== activeBankId) return false;
+        if (isContraMode(rec.mode) && skipContra) return false;
+        if (isLedgerExcludedFromSales(rec.ledger)) return false;
+        if (billingType === "UPI_ONLY") return rec.mode === "UPI";
+        if (billingType === "CASH_ONLY") return rec.mode === "CASH_SALE";
+        if (billingType === "NAMED_ONLY") return rec.mode === "NAMED_PARTY";
+        if (billingType === "SELECTED_ONLY") return !!rec.selected;
+        return !isContraMode(rec.mode) || !!rec.selected;
+      });
+
+      if (!eligible.length) {
+        showToast("No eligible non-contra receipt entries matched your filter.", "error");
+        return;
+      }
+
+      pendingBankSplitBills = [];
+      eligible.forEach(rec => {
+        const targetLedger = (rec.ledger || getDefaultLedgerForMode(rec.mode, rec.narration)).trim();
+        const chunks = splitAmountUnderLimit(rec.amount, enableSplit, limit, splitMin, splitMax);
+        chunks.forEach((chunkAmt, cIdx) => {
+          const vchNo = `${prefix}${String(seq++).padStart(3, "0")}`;
+          const lines = buildExactBillLines(chunkAmt, finalPool);
+          const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
+          const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
+          const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
+          const exactTotal = round2(taxable + cgst + sgst);
+
+          pendingBankSplitBills.push({
+            id: "bnkv_" + Date.now() + "_" + seq + "_" + cIdx,
+            voucherNo: vchNo,
+            invoiceNo: vchNo,
+            date: rec.date,
+            type: "Sales",
+            paymentMode: rec.mode,
+            bankId: rec.bankId || activeBankId,
+            bankName: rec.bankName || getActiveBankName(),
+            party: targetLedger,
+            narration: rec.narration,
+            lines,
+            taxable,
+            cgst,
+            sgst,
+            igst: 0,
+            roundOff: 0,
+            total: exactTotal
+          });
+        });
+      });
+
+      const sumTotal = round2(pendingBankSplitBills.reduce((s, b) => s + b.total, 0));
+      const countEl = document.getElementById("bnk-preview-count");
+      const sumEl = document.getElementById("bnk-preview-sum");
+      const tbody = document.getElementById("bnk-preview-tbody");
+      const card = document.getElementById("bnk-preview-card");
+      if (countEl) countEl.textContent = pendingBankSplitBills.length;
+      if (sumEl) sumEl.textContent = fmtINR(sumTotal);
+      if (tbody) {
+        tbody.innerHTML = pendingBankSplitBills.map(b => {
+          const itemStr = (b.lines || []).map(l => `${escHtml(l.itemName)} (${l.qty} ${escHtml(l.unit || "PCS")} × ₹${Number(l.rate || 0).toFixed(2)})`).join(", ");
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
+              <td class="px-4 py-2">${escHtml(b.date)}</td>
+              <td class="px-4 py-2">${escHtml(b.paymentMode || "SALE")}</td>
+              <td class="px-4 py-2 font-medium text-slate-900">${escHtml(b.party)}</td>
+              <td class="px-4 py-2 text-slate-600">${itemStr}</td>
+              <td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td>
+              <td class="px-4 py-2 text-right">${round2((b.cgst || 0) + (b.sgst || 0) + (b.igst || 0)).toFixed(2)}</td>
+              <td class="px-4 py-2 text-right font-bold text-emerald-700">${b.total.toFixed(2)}</td>
+            </tr>
+          `;
+        }).join("");
+      }
+      if (card) card.classList.remove("hidden");
+      showToast(`Generated ${pendingBankSplitBills.length} exact-total sale bill(s).`);
+    }
+
+    function commitBankSplitBills() {
+      if (!pendingBankSplitBills.length) return;
+      state.vouchers = [...pendingBankSplitBills, ...state.vouchers];
+      const count = pendingBankSplitBills.length;
+      pendingBankSplitBills = [];
+      document.getElementById("bnk-preview-card")?.classList.add("hidden");
+      saveData();
+      refreshAllUI();
+      showToast(`Saved ${count} bank receipt bill(s) to common Voucher Register.`);
+    }
+
+    function getActiveBankName() {
+      const found = (state.banks || []).find(b => b.id === activeBankId);
+      return found ? found.name : "Primary Bank Account";
+    }
+
+    function syncBankSheetSelector() {
+      const sel = document.getElementById("bnk-sheet-select");
+      if (!sel || !Array.isArray(state.banks) || !state.banks.length) return;
+      sel.innerHTML = state.banks.map(b => `<option value="${escHtml(b.id)}">${escHtml(b.name)}</option>`).join("");
+      if (!state.banks.some(b => b.id === activeBankId)) activeBankId = state.banks[0].id;
+      sel.value = activeBankId;
+    }
+
+    function switchActiveBankSheet(bankId) {
+      const bank = state.banks.find(b => b.id === bankId);
+      if (!bank) return;
+      activeBankId = bank.id;
+      const openInp = document.getElementById("bnk-opening-bal");
+      if (openInp) openInp.value = Number(bank.openingBalance) || 0;
+      syncBankSheetSelector();
+      renderBankReceiptsTable();
+      recalcBankReceiptSummary();
+      showToast(`Switched receipt sheet to ${bank.name}.`);
+    }
+
+    function openBankReceiptSheet(bankId) {
+      const bank = state.banks.find(b => b.id === bankId);
+      if (!bank) return;
+      activeBankId = bank.id;
+      const openInp = document.getElementById("bnk-opening-bal");
+      if (openInp) openInp.value = Number(bank.openingBalance) || 0;
+      syncBankSheetSelector();
+      renderBankReceiptsTable();
+      recalcBankReceiptSummary();
+      switchTab("bankreceipt");
+      showToast(`Opened receipt sheet for ${bank.name}.`);
+    }
+
+    function registerBankAccount() {
+      const nameEl = document.getElementById("reg-bank-name");
+      const openEl = document.getElementById("reg-bank-opening");
+      const name = (nameEl?.value || "").trim();
+      const openingBalance = round2(Number(openEl?.value) || 0);
+      if (!name) { showToast("Enter a bank account name first.", "error"); return; }
+      const id = "bnk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5);
+      state.banks.push({ id, name, openingBalance });
+      activeBankId = id;
+      if (!state.parties.some(p => p.name.toLowerCase() === name.toLowerCase())) {
+        state.parties.push({ id: "p_" + id, name, group: "Bank Accounts", gstin: "", state: "Assam", includeInSales: true });
+      }
+      if (nameEl) nameEl.value = "";
+      if (openEl) openEl.value = "";
+      saveData();
+      refreshAllUI();
+      showToast(`Registered bank account "${name}".`);
+    }
+
+    function deleteBankAccount(bankId) {
+      if ((state.banks || []).length <= 1) { showToast("Keep at least one bank account.", "error"); return; }
+      const bank = state.banks.find(b => b.id === bankId);
+      askConfirmDelete(`Delete bank account "${bank?.name || "this bank"}"?`, () => {
+        state.banks = state.banks.filter(b => b.id !== bankId);
+        if (activeBankId === bankId) activeBankId = state.banks[0]?.id || "";
+        saveData();
+        refreshAllUI();
+        showToast("Bank account removed.");
+      });
+    }
+
+    function renderBankRegistry() {
+      const tbody = document.getElementById("bank-registry-tbody");
+      if (!tbody) return;
+      const banks = state.banks || [];
+      tbody.innerHTML = banks.length
+        ? banks.map(b => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2.5 font-semibold text-slate-900">${escHtml(b.name)}</td>
+              <td class="px-4 py-2.5 text-right font-medium">${fmtINR(b.openingBalance || 0)}</td>
+              <td class="px-4 py-2.5 text-center">
+                <button type="button" onclick="openBankReceiptSheet('${escHtml(b.id)}')" class="px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100 font-semibold text-[11px]">
+                  Open Sheet
+                </button>
+              </td>
+              <td class="px-4 py-2.5 text-center">
+                <button type="button" onclick="deleteBankAccount('${escHtml(b.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button>
+              </td>
+            </tr>
+          `).join("")
+        : `<tr><td colspan="4" class="px-4 py-6 text-center text-xs text-slate-400">No bank accounts registered yet.</td></tr>`;
     }
 
     function renderDashboard() {
-      const vCount = state.vouchers.length;
-      const salesCount = state.vouchers.filter(v => v.type === "Sales").length;
-      const purCount = state.vouchers.filter(v => v.type === "Purchase").length;
-      const totalVal = round2(state.vouchers.reduce((s, v) => s + Number(v.total || 0), 0));
-      const totalGst = round2(state.vouchers.reduce((s, v) => s + Number(v.cgst || 0) + Number(v.sgst || 0) + Number(v.igst || 0), 0));
-      const lowStockCount = state.items.filter(it => Number(it.stock) <= 2).length;
+      const vouchers = state.vouchers || [];
+      const salesCount = vouchers.filter(v => v.type === "Sales").length;
+      const purchaseCount = vouchers.filter(v => v.type === "Purchase").length;
+      const totalGross = round2(vouchers.reduce((s, v) => s + (Number(v.total) || 0), 0));
+      const totalGst = round2(vouchers.reduce((s, v) => s + (Number(v.cgst) || 0) + (Number(v.sgst) || 0) + (Number(v.igst) || 0), 0));
+      const lowStockItems = (state.items || []).filter(it => Number(it.stock) <= 2);
 
-      document.getElementById("kpi-vouchers").textContent = vCount;
-      document.getElementById("kpi-sales-count").textContent = salesCount;
-      document.getElementById("kpi-purchase-count").textContent = purCount;
-      document.getElementById("kpi-total-value").textContent = fmtINR(totalVal);
-      document.getElementById("kpi-total-gst").textContent = fmtINR(totalGst);
-      document.getElementById("kpi-low-stock").textContent = lowStockCount;
-      document.getElementById("kpi-parties").textContent = state.parties.length;
-      document.getElementById("kpi-items").textContent = state.items.length;
+      const setText = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+      setText("kpi-vouchers", vouchers.length);
+      setText("kpi-sales-count", salesCount);
+      setText("kpi-purchase-count", purchaseCount);
+      setText("kpi-total-value", fmtINR(totalGross));
+      setText("kpi-total-gst", fmtINR(totalGst));
+      setText("kpi-low-stock", lowStockItems.length);
+      setText("kpi-parties", (state.parties || []).length);
+      setText("kpi-items", (state.items || []).length);
 
       const badge = document.getElementById("header-low-stock-badge");
-      if (lowStockCount > 0) {
-        badge.classList.remove("hidden");
-        badge.classList.add("inline-flex");
-        document.getElementById("header-low-stock-count").textContent = lowStockCount;
-      } else {
-        badge.classList.add("hidden");
-        badge.classList.remove("inline-flex");
+      if (badge) {
+        badge.classList.toggle("hidden", lowStockItems.length === 0);
+        badge.classList.toggle("flex", lowStockItems.length > 0);
+        setText("header-low-stock-count", lowStockItems.length);
       }
 
-      const q = (document.getElementById("dash-search")?.value || "").trim().toLowerCase();
-      const recent = state.vouchers
-        .filter(v => !q || String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q))
-        .slice(0, 10);
+      const banks = state.banks || [];
+      const bankOpeningSum = round2(banks.reduce((s, b) => s + (Number(b.openingBalance) || 0), 0));
+      const excludedCount = (state.parties || []).filter(p => p.includeInSales === false || /suspense/i.test(`${p.name} ${p.group}`)).length;
+      const cashSummary = recalcBankReceiptSummary();
 
+      setText("dash-cash-in-hand", fmtINR(cashSummary.cashInHand));
+      setText("dash-banks-summary", `${banks.length} Bank${banks.length === 1 ? "" : "s"} • ${fmtINR(bankOpeningSum)}`);
+      setText("dash-excluded-ledgers", excludedCount);
+      setText("dash-common-sales", salesCount);
+
+      const q = (document.getElementById("dash-search")?.value || "").trim().toLowerCase();
+      const recent = vouchers.filter(v => !q || String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q)).slice(0, 10);
       const tbody = document.getElementById("dashboard-recent-tbody");
-      if (!tbody) return;
-      tbody.innerHTML = recent.length
-        ? recent.map(v => {
-            const gst = round2((v.cgst || 0) + (v.sgst || 0) + (v.igst || 0));
-            return `
-              <tr class="hover:bg-slate-50">
-                <td class="px-4 py-2.5 font-semibold text-indigo-700">${escHtml(v.invoiceNo)}</td>
-                <td class="px-4 py-2.5">${escHtml(v.date)}</td>
-                <td class="px-4 py-2.5">${escHtml(v.type)}</td>
-                <td class="px-4 py-2.5">${escHtml(v.party)}</td>
-                <td class="px-4 py-2.5 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
-                <td class="px-4 py-2.5 text-right">${gst.toFixed(2)}</td>
-                <td class="px-4 py-2.5 text-right">${Number(v.roundOff || 0).toFixed(2)}</td>
-                <td class="px-4 py-2.5 text-right font-bold">${Number(v.total || 0).toFixed(2)}</td>
-              </tr>
-            `;
-          }).join("")
-        : `<tr><td colspan="8" class="px-4 py-8 text-center text-xs text-slate-400">No vouchers yet. Use Entry Randomizer or Smart Stock Clearance to generate bills.</td></tr>`;
+      if (tbody) {
+        tbody.innerHTML = recent.length
+          ? recent.map(v => {
+              const gst = round2((v.cgst || 0) + (v.sgst || 0) + (v.igst || 0));
+              return `
+                <tr class="hover:bg-slate-50">
+                  <td class="px-4 py-2 font-semibold text-slate-900">${escHtml(v.invoiceNo)}</td>
+                  <td class="px-4 py-2 text-slate-600">${escHtml(v.date)}</td>
+                  <td class="px-4 py-2">${escHtml(v.type)}</td>
+                  <td class="px-4 py-2">${escHtml(v.party)}</td>
+                  <td class="px-4 py-2 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
+                  <td class="px-4 py-2 text-right">${gst.toFixed(2)}</td>
+                  <td class="px-4 py-2 text-right">${Number(v.roundOff || 0).toFixed(2)}</td>
+                  <td class="px-4 py-2 text-right font-bold">${Number(v.total || 0).toFixed(2)}</td>
+                </tr>
+              `;
+            }).join("")
+          : `<tr><td colspan="8" class="px-4 py-6 text-center text-xs text-slate-400">No vouchers yet.</td></tr>`;
+      }
+    }
+
+    function filterRandomizerItems() {
+      const sel = document.getElementById("rand-item");
+      if (!sel) return;
+      const q = (document.getElementById("rand-item-search")?.value || "").trim().toLowerCase();
+      const prev = sel.value || "__MULTI_MIX__";
+      const filtered = (state.items || []).filter(it => !q || String(it.name || "").toLowerCase().includes(q) || String(it.hsn || "").toLowerCase().includes(q));
+      sel.innerHTML = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (2–4 items/bill)</option>` +
+        filtered.map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} (${escHtml(it.unit || "PCS")} • ₹${it.rate})</option>`).join("");
+      sel.value = [...sel.options].some(o => o.value === prev) ? prev : "__MULTI_MIX__";
+    }
+
+    function addItemMaster() {
+      const name = (document.getElementById("item-name")?.value || "").trim();
+      if (!name) { showToast("Enter an item name.", "error"); return; }
+      state.items.unshift({
+        id: "it_" + Date.now(),
+        name,
+        hsn: (document.getElementById("item-hsn")?.value || "9999").trim(),
+        unit: (document.getElementById("item-unit")?.value || "PCS").trim().toUpperCase(),
+        rate: Math.max(0, Number(document.getElementById("item-rate")?.value) || 0),
+        gst: Number(document.getElementById("item-gst")?.value) || 0,
+        stock: Number(document.getElementById("item-stock")?.value) || 0
+      });
+      ["item-name", "item-hsn", "item-unit", "item-rate", "item-stock"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      saveData();
+      refreshAllUI();
+      showToast("Item added.");
+    }
+
+    function adjustStock(id, delta) {
+      const it = state.items.find(x => String(x.id) === String(id));
+      if (!it) return;
+      it.stock = Math.max(0, round2((Number(it.stock) || 0) + delta));
+      saveData();
+      refreshAllUI();
+    }
+
+    function updateItemInline(id, field, val) {
+      const it = state.items.find(x => String(x.id) === String(id));
+      if (!it) return;
+      if (field === "rate" || field === "gst" || field === "stock") it[field] = Number(val) || 0;
+      else it[field] = String(val || "").trim();
+      saveData();
+      populateSelects();
+    }
+
+    function deleteItemMaster(id) {
+      state.items = state.items.filter(x => String(x.id) !== String(id));
+      saveData();
+      refreshAllUI();
+      showToast("Item deleted.");
+    }
+
+    function addPartyMaster() {
+      const name = (document.getElementById("party-name")?.value || "").trim();
+      if (!name) { showToast("Enter a ledger/party name.", "error"); return; }
+      const group = document.getElementById("party-group")?.value || "Sundry Debtors";
+      const isSuspense = /suspense/i.test(`${name} ${group}`);
+      state.parties.unshift({
+        id: "p_" + Date.now(),
+        name,
+        group,
+        gstin: (document.getElementById("party-gstin")?.value || "").trim().toUpperCase(),
+        state: (document.getElementById("party-state")?.value || "Assam").trim(),
+        includeInSales: !isSuspense
+      });
+      ["party-name", "party-gstin"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+      saveData();
+      refreshAllUI();
+      showToast("Ledger added.");
+    }
+
+    function togglePartySales(id, checked) {
+      const p = state.parties.find(x => String(x.id) === String(id));
+      if (!p) return;
+      p.includeInSales = !!checked;
+      saveData();
+      renderDashboard();
+    }
+
+    function deletePartyMaster(id) {
+      state.parties = state.parties.filter(x => String(x.id) !== String(id));
+      saveData();
+      refreshAllUI();
+      showToast("Ledger deleted.");
+    }
+
+    function loadTaxConfigInputs() {
+      const cfg = { ...DEFAULT_TAX, ...(state.taxConfig || {}) };
+      const map = { "tax-cgst": "cgst", "tax-sgst": "sgst", "tax-igst": "igst", "tax-round": "round", "tax-sales": "sales", "tax-purchase": "purchase" };
+      Object.entries(map).forEach(([id, key]) => { const el = document.getElementById(id); if (el) el.value = cfg[key] || ""; });
+    }
+
+    function saveTaxConfig() {
+      state.taxConfig = {
+        cgst: (document.getElementById("tax-cgst")?.value || DEFAULT_TAX.cgst).trim(),
+        sgst: (document.getElementById("tax-sgst")?.value || DEFAULT_TAX.sgst).trim(),
+        igst: (document.getElementById("tax-igst")?.value || DEFAULT_TAX.igst).trim(),
+        round: (document.getElementById("tax-round")?.value || DEFAULT_TAX.round).trim(),
+        sales: (document.getElementById("tax-sales")?.value || DEFAULT_TAX.sales).trim(),
+        purchase: (document.getElementById("tax-purchase")?.value || DEFAULT_TAX.purchase).trim()
+      };
+      saveData();
+      showToast("Tax ledger mapping saved.");
+    }
+
+    function renderMasters() {
+      const iBody = document.getElementById("items-master-tbody");
+      if (iBody) {
+        iBody.innerHTML = (state.items || []).map(it => {
+          const low = Number(it.stock) <= 2;
+          return `
+            <tr class="hover:bg-slate-50">
+              <td class="px-3 py-2 font-medium text-slate-900">${escHtml(it.name)} ${low ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">LOW</span>' : ""}</td>
+              <td class="px-3 py-2"><input value="${escHtml(it.hsn || "")}" onchange="updateItemInline('${escHtml(it.id)}','hsn',this.value)" class="w-20 px-2 py-1 rounded border border-slate-200" /></td>
+              <td class="px-3 py-2">${escHtml(it.unit || "PCS")}</td>
+              <td class="px-3 py-2 text-center">${Number(it.gst || 0)}%</td>
+              <td class="px-3 py-2 text-right">
+                <button type="button" onclick="adjustStock('${escHtml(it.id)}',-10)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 mr-1">-</button>
+                <span class="font-semibold">${Number(it.stock || 0)}</span>
+                <button type="button" onclick="adjustStock('${escHtml(it.id)}',10)" class="px-1.5 py-0.5 rounded bg-slate-100 hover:bg-slate-200 ml-1">+</button>
+              </td>
+              <td class="px-3 py-2 text-right"><input type="number" value="${Number(it.rate || 0)}" onchange="updateItemInline('${escHtml(it.id)}','rate',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 text-right" /></td>
+              <td class="px-3 py-2 text-center"><button type="button" onclick="deleteItemMaster('${escHtml(it.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button></td>
+            </tr>
+          `;
+        }).join("");
+      }
+
+      const pBody = document.getElementById("parties-master-tbody");
+      if (pBody) {
+        pBody.innerHTML = (state.parties || []).map(p => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-2 text-center"><input type="checkbox" ${p.includeInSales !== false ? "checked" : ""} onchange="togglePartySales('${escHtml(p.id)}',this.checked)" class="rounded text-indigo-600" /></td>
+            <td class="px-4 py-2 font-medium text-slate-900">${escHtml(p.name)}</td>
+            <td class="px-4 py-2 text-slate-600">${escHtml(p.group || "")}</td>
+            <td class="px-4 py-2 text-slate-600">${escHtml(p.gstin || "-")}</td>
+            <td class="px-4 py-2 text-slate-600">${escHtml(p.state || "Assam")}</td>
+            <td class="px-4 py-2 text-center"><button type="button" onclick="deletePartyMaster('${escHtml(p.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button></td>
+          </tr>
+        `).join("");
+      }
     }
 
     function goClearanceStep(step) {
-      document.getElementById("clr-step-1").classList.toggle("hidden", step !== 1);
-      document.getElementById("clr-step-2").classList.toggle("hidden", step !== 2);
-      document.getElementById("clr-step1-pill").className = step === 1 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
-      document.getElementById("clr-step2-pill").className = step === 2 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
-      if (step === 2) {
-        document.getElementById("clr-step2-target").textContent = fmtINR(Number(document.getElementById("clr-target")?.value) || 0);
-        renderClearanceChecklist();
-      }
+      const s1 = document.getElementById("clr-step-1");
+      const s2 = document.getElementById("clr-step-2");
+      const p1 = document.getElementById("clr-step1-pill");
+      const p2 = document.getElementById("clr-step2-pill");
+      if (s1) s1.classList.toggle("hidden", step !== 1);
+      if (s2) s2.classList.toggle("hidden", step !== 2);
+      if (p1) p1.className = step === 1 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
+      if (p2) p2.className = step === 2 ? "px-3 py-1.5 rounded-lg bg-indigo-600 text-white" : "px-3 py-1.5 rounded-lg bg-slate-100 text-slate-600";
+      const targetEl = document.getElementById("clr-step2-target");
+      if (targetEl) targetEl.textContent = fmtINR(Number(document.getElementById("clr-target")?.value) || 0);
+      if (step === 2) renderClearanceChecklist();
     }
 
     function renderClearanceChecklist() {
       const tbody = document.getElementById("clr-checklist-tbody");
       if (!tbody) return;
       const q = (document.getElementById("clr-item-search")?.value || "").trim().toLowerCase();
-      const filtered = state.items.filter(it => !q || it.name.toLowerCase().includes(q) || String(it.hsn || "").toLowerCase().includes(q));
-      tbody.innerHTML = filtered.map(it => {
+      const rows = (state.items || []).filter(it => !q || String(it.name || "").toLowerCase().includes(q));
+      tbody.innerHTML = rows.map(it => {
         const blocked = Number(it.stock) <= 2;
+        const rate = Number(it.rate) || 0;
+        const gst = Number(it.gst) || 0;
+        const taxableRate = round2(rate / (1 + gst / 100));
         return `
-          <tr class="${blocked ? "bg-rose-50/70 opacity-75" : "hover:bg-slate-50"}">
+          <tr class="${blocked ? "bg-rose-50/50 opacity-70" : "hover:bg-slate-50"}">
             <td class="px-4 py-2 text-center"><input type="checkbox" class="clr-item-chk rounded text-indigo-600" data-id="${escHtml(it.id)}" ${blocked ? "disabled" : "checked"} /></td>
-            <td class="px-4 py-2 font-medium text-slate-900">${escHtml(it.name)} <span class="text-[11px] text-slate-400">(${escHtml(it.hsn || "-")})</span></td>
-            <td class="px-4 py-2 text-center">${escHtml(it.unit || "PCS")} • ${it.gst}%</td>
-            <td class="px-4 py-2 text-right font-bold ${blocked ? "text-rose-600" : "text-emerald-700"}">${it.stock}</td>
-            <td class="px-4 py-2 text-right"><input type="number" step="any" data-id="${escHtml(it.id)}" value="${it.rate}" ${blocked ? "disabled" : ""} class="clr-rate-inp w-24 px-2 py-1 rounded border border-slate-300 text-right text-xs" /></td>
-            <td class="px-4 py-2 text-right text-slate-500">₹${Number(it.rate).toFixed(2)}</td>
+            <td class="px-4 py-2 font-medium text-slate-900">${escHtml(it.name)} <span class="text-[10px] text-slate-400">${escHtml(it.hsn || "")}</span></td>
+            <td class="px-4 py-2 text-center">${escHtml(it.unit || "PCS")} / ${gst}%</td>
+            <td class="px-4 py-2 text-right font-semibold ${blocked ? "text-rose-600" : "text-emerald-700"}">${Number(it.stock || 0)}</td>
+            <td class="px-4 py-2 text-right">${rate.toFixed(2)}</td>
+            <td class="px-4 py-2 text-right">${taxableRate.toFixed(2)}</td>
           </tr>
         `;
       }).join("");
     }
 
     function runStockClearance() {
+      const checkedIds = new Set([...document.querySelectorAll(".clr-item-chk:checked")].map(el => el.getAttribute("data-id")));
+      const pool = (state.items || []).filter(it => checkedIds.has(String(it.id)) && Number(it.stock) > 2);
+      if (!pool.length) { showToast("Select at least one item with stock > 2.", "error"); return; }
+
       const prefix = (document.getElementById("clr-prefix")?.value || "CLR-").trim();
-      const target = Math.max(100, Number(document.getElementById("clr-target")?.value) || 150000);
-      const maxBill = Math.max(100, Number(document.getElementById("clr-max")?.value) || 25000);
-      const party = document.getElementById("clr-party")?.value || (state.parties[0]?.name || "Cash");
+      const target = Math.max(500, Number(document.getElementById("clr-target")?.value) || 150000);
+      const maxBill = Math.max(500, Number(document.getElementById("clr-max")?.value) || 25000);
+      const party = document.getElementById("clr-party")?.value || "Cash";
       const vtype = document.getElementById("clr-vtype")?.value || "Sales";
-      const dateStart = document.getElementById("clr-date-start")?.value || "01/04/2026";
-      const dateEnd = document.getElementById("clr-date-end")?.value || "30/04/2026";
+      const dStart = document.getElementById("clr-date-start")?.value || "01/04/2026";
+      const dEnd = document.getElementById("clr-date-end")?.value || "30/04/2026";
       const cluster = !!document.getElementById("clr-cluster-dates")?.checked;
-      const isInterState = !!document.getElementById("clr-interstate")?.checked;
+      const interstate = !!document.getElementById("clr-interstate")?.checked;
 
-      const checkedBoxes = Array.from(document.querySelectorAll(".clr-item-chk:checked"));
-      if (!checkedBoxes.length) { showToast("Select at least one available item (Stock > 2).", "error"); return; }
-
-      const pool = checkedBoxes.map(chk => {
-        const id = chk.getAttribute("data-id");
-        const base = state.items.find(x => String(x.id) === String(id));
-        if (!base || Number(base.stock) <= 2) return null;
-        const rateInput = document.querySelector(`.clr-rate-inp[data-id="${id}"]`);
-        return { ...base, rate: rateInput ? Math.max(1, Number(rateInput.value) || Number(base.rate)) : Number(base.rate) };
-      }).filter(Boolean);
-
-      if (!pool.length) { showToast("All selected items have Stock ≤ 2.", "error"); return; }
-
-      const stockTracker = new Map(pool.map(it => [it.id, Number(it.stock)]));
-      const rawBills = [];
-      let rem = target, guard = 0;
-
-      while (rem > 50 && guard < 300) {
-        guard++;
-        const availPool = pool.filter(it => (stockTracker.get(it.id) || 0) > 2);
-        if (!availPool.length) break;
-        const minB = Math.min(maxBill * 0.35, rem);
-        const budget = rem <= maxBill ? rem : round2(minB + Math.random() * (maxBill - minB));
-        const lines = buildMultiItemLines(budget, availPool, isInterState, vtype === "Sales", stockTracker);
-        if (!lines.length) break;
-
+      const amounts = [];
+      let rem = round2(target);
+      while (rem > 0) {
+        const chunk = rem <= maxBill ? rem : round2(Math.min(rem, Math.max(500, maxBill * 0.4) + Math.random() * maxBill * 0.55));
+        amounts.push(chunk);
+        rem = round2(rem - chunk);
+      }
+      const dates = buildClusteredDates(dStart, dEnd, amounts.length, cluster);
+      pendingClearanceBills = amounts.map((amt, i) => {
+        const vchNo = `${prefix}${String(i + 1).padStart(3, "0")}`;
+        const lines = buildExactBillLines(amt, pool).map(l => ({
+          ...l,
+          igst: interstate ? round2(l.cgst + l.sgst) : 0,
+          cgst: interstate ? 0 : l.cgst,
+          sgst: interstate ? 0 : l.sgst
+        }));
         const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
         const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
         const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
         const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
-        const exactTotal = round2(taxable + cgst + sgst + igst);
-        const roundedTotal = Math.round(exactTotal);
-        rawBills.push({ lines, taxable, cgst, sgst, igst, roundOff: round2(roundedTotal - exactTotal), total: roundedTotal });
-        rem = round2(rem - roundedTotal);
-      }
-
-      if (!rawBills.length) { showToast("Insufficient clearable stock above threshold.", "error"); return; }
-
-      const dates = buildClusteredDates(dateStart, dateEnd, rawBills.length, cluster);
-      pendingClearanceBills = rawBills.map((b, idx) => {
-        const vchNo = `${prefix}${String(idx + 1).padStart(3, "0")}`;
-        return { id: "clr_" + Date.now() + "_" + idx, voucherNo: vchNo, invoiceNo: vchNo, date: dates[idx], type: vtype, party, ...b };
+        return {
+          id: "clrv_" + Date.now() + "_" + i,
+          voucherNo: vchNo,
+          invoiceNo: vchNo,
+          date: dates[i] || dStart,
+          type: vtype,
+          party,
+          lines,
+          taxable,
+          cgst,
+          sgst,
+          igst,
+          roundOff: 0,
+          total: round2(taxable + cgst + sgst + igst)
+        };
       });
 
       const sum = round2(pendingClearanceBills.reduce((s, b) => s + b.total, 0));
       document.getElementById("clr-preview-count").textContent = pendingClearanceBills.length;
       document.getElementById("clr-preview-sum").textContent = fmtINR(sum);
-      document.getElementById("clr-preview-tbody").innerHTML = pendingClearanceBills.map(b => `
-        <tr>
-          <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
-          <td class="px-4 py-2">${escHtml(b.date)}</td>
-          <td class="px-4 py-2 text-slate-700">${b.lines.map(l => `${escHtml(l.itemName)} (${l.qty})`).join(", ")}</td>
-          <td class="px-4 py-2 text-right">${b.lines.reduce((s, l) => s + l.qty, 0)}</td>
-          <td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td>
-          <td class="px-4 py-2 text-right font-semibold">${b.total.toFixed(2)}</td>
-        </tr>
-      `).join("");
-      document.getElementById("clr-preview-card").classList.remove("hidden");
+      document.getElementById("clr-preview-tbody").innerHTML = pendingClearanceBills.map(b => {
+        const qtySum = round2((b.lines || []).reduce((s, l) => s + (Number(l.qty) || 0), 0));
+        const itemsStr = (b.lines || []).map(l => `${escHtml(l.itemName)} (${l.qty})`).join(", ");
+        return `<tr><td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td><td class="px-4 py-2">${escHtml(b.date)}</td><td class="px-4 py-2">${itemsStr}</td><td class="px-4 py-2 text-right">${qtySum}</td><td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td><td class="px-4 py-2 text-right font-bold">${b.total.toFixed(2)}</td></tr>`;
+      }).join("");
+      document.getElementById("clr-preview-card")?.classList.remove("hidden");
     }
 
     function commitClearance() {
       if (!pendingClearanceBills.length) return;
       pendingClearanceBills.forEach(b => {
-        (b.lines || []).forEach(l => {
-          const it = state.items.find(x => String(x.id) === String(l.itemId));
-          if (it) it.stock = b.type === "Sales" ? Math.max(0, round2(Number(it.stock) - Number(l.qty))) : round2(Number(it.stock) + Number(l.qty));
-        });
+        if (b.type === "Sales") {
+          (b.lines || []).forEach(l => {
+            const it = state.items.find(x => String(x.id) === String(l.itemId));
+            if (it) it.stock = Math.max(0, round2((Number(it.stock) || 0) - (Number(l.qty) || 0)));
+          });
+        }
       });
       state.vouchers = [...pendingClearanceBills, ...state.vouchers];
+      const count = pendingClearanceBills.length;
       pendingClearanceBills = [];
-      document.getElementById("clr-preview-card").classList.add("hidden");
+      document.getElementById("clr-preview-card")?.classList.add("hidden");
       saveData();
       refreshAllUI();
-      showToast("Clearance bills saved & synced.");
+      showToast(`Saved ${count} clearance bill(s) and updated stock.`);
     }
 
-    function commitRandPreview() {
-      if (!pendingRandBills.length) return;
-      state.vouchers = [...pendingRandBills, ...state.vouchers];
-      pendingRandBills = [];
-      document.getElementById("rand-preview-card").classList.add("hidden");
-      saveData();
-      refreshAllUI();
-      showToast("Randomized bills saved & synced.");
+    function buildSheetRowsForType(type) {
+      const list = (state.vouchers || []).filter(v => String(v.type).toLowerCase() === type.toLowerCase());
+      if (type.toLowerCase() === "purchase") {
+        // Omits Unit, Rate, GST %, and HSN/SAC for Vyapar; keeps Quantity heading blank
+        return list.map(v => ({
+          "Invoice No": v.invoiceNo || v.voucherNo || "",
+          "Invoice Date": v.date || "",
+          "GST No": v.gstin || "",
+          "Party Name": v.party || "",
+          "Place of Supply": v.pos || "Assam",
+          "NAME OF ITEM": (v.lines || []).map(l => l.itemName).join(", "),
+          "Taxable Amount": Number(v.taxable || 0),
+          "CGST": Number(v.cgst || 0),
+          "SGST": Number(v.sgst || 0),
+          "IGST": Number(v.igst || 0),
+          "Total Amount": Number(v.total || 0),
+          "PARTICULAR": v.particular || (state.taxConfig?.purchase || "GST Purchase"),
+          "QTY": ""
+        }));
+      }
+      return list.map(v => ({
+        "Invoice No": v.invoiceNo || v.voucherNo || "",
+        "Invoice Date": v.date || "",
+        "Party Name": v.party || "",
+        "Bank": v.bankName || "",
+        "Items": (v.lines || []).map(l => `${l.itemName} (${l.qty} ${l.unit || "PCS"})`).join(", "),
+        "Taxable Amount": Number(v.taxable || 0),
+        "CGST": Number(v.cgst || 0),
+        "SGST": Number(v.sgst || 0),
+        "IGST": Number(v.igst || 0),
+        "Total Amount": Number(v.total || 0)
+      }));
     }
 
-    function buildSheetRowsForType(vType) {
-      const rows = [];
-      state.vouchers.filter(v => String(v.type).toLowerCase() === vType.toLowerCase()).forEach(v => {
-        const partyObj = state.parties.find(p => p.name === v.party) || {};
-        const lines = (v.lines && v.lines.length)
-          ? v.lines
-          : [{ itemName: "Goods@18%", hsn: "9999", unit: "PCS", qty: 1, rate: v.taxable || 0, gstRate: 18, taxable: v.taxable || 0, cgst: v.cgst || 0, sgst: v.sgst || 0, igst: v.igst || 0, total: v.total || 0 }];
-        lines.forEach((l, lineIdx) => {
-          rows.push({
-            "Voucher No": v.voucherNo || v.invoiceNo, "Invoice No": v.invoiceNo || v.voucherNo, "Date": v.date, "Voucher Type": v.type,
-            "Party Name": v.party, "Party GSTIN": partyObj.gstin || "", "Place of Supply": partyObj.state || "Assam",
-            "Item Name": l.itemName, "HSN/SAC": l.hsn || "", "Unit": l.unit || "PCS", "Quantity": Number(l.qty || 0),
-            "Rate": Number(l.rate || 0), "GST %": Number(l.gstRate || 0), "Taxable Value": Number(l.taxable || 0),
-            "CGST Amount": Number(l.cgst || 0), "SGST Amount": Number(l.sgst || 0), "IGST Amount": Number(l.igst || 0),
-            "Round Off": lineIdx === lines.length - 1 ? Number(v.roundOff || 0) : 0, "Invoice Total": Number(v.total || 0)
-          });
-        });
-      });
-      return rows;
-    }
-
-    function exportExcel(mode = "BOTH") {
-      if (typeof XLSX === "undefined") { showToast("SheetJS still loading.", "error"); return; }
+    function exportExcel(mode) {
+      if (typeof XLSX === "undefined") { showToast("Excel library not loaded yet.", "error"); return; }
       const wb = XLSX.utils.book_new();
-      let added = 0;
-      if (mode === "PURCHASE" || mode === "BOTH") {
-        const r = buildSheetRowsForType("Purchase");
-        if (r.length) { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r), "Vyapar_Purchase"); added++; }
+      if (mode === "BOTH" || mode === "SALES") {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildSheetRowsForType("Sales")), "Sales");
       }
-      if (mode === "SALES" || mode === "BOTH") {
-        const r = buildSheetRowsForType("Sales");
-        if (r.length) { XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(r), "Vyapar_Sales"); added++; }
+      if (mode === "BOTH" || mode === "PURCHASE") {
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(buildSheetRowsForType("Purchase")), "Purchase");
       }
-      if (!added) { showToast("No vouchers to export.", "error"); return; }
-      const safeComp = (getActiveCompanyName() || "SmartAccounts").replace(/[^a-z0-9_-]/gi, "_");
-      const fileName = `${safeComp}_Vyapar_TaxOne_${mode}.xlsx`;
       const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url; a.download = fileName; document.body.appendChild(a); a.click();
+      a.href = url;
+      a.download = `${getActiveCompanyName().replace(/[^a-z0-9_-]/gi, "_")}_${mode}.xlsx`;
+      document.body.appendChild(a);
+      a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
-      showToast(`Exported ${fileName}.`);
+      showToast(`Exported ${mode} Excel sheet.`);
     }
 
-    function adjustItemStock(id, delta) {
-      const idx = state.items.findIndex(x => String(x.id) === String(id));
-      if (idx === -1) return;
-      state.items[idx].stock = Math.max(0, round2((Number(state.items[idx].stock) || 0) + Number(delta)));
-      saveData(); renderMasters(); renderDashboard(); renderClearanceChecklist();
+    function renderRegister() {
+      const tbody = document.getElementById("register-tbody");
+      if (!tbody) return;
+      const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
+      const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
+
+      const rows = (state.vouchers || []).filter(v => {
+        if (typeFilter !== "ALL" && String(v.type || "").toLowerCase() !== typeFilter.toLowerCase()) return false;
+        if (!q) return true;
+        const itemsText = (v.lines || []).map(l => l.itemName || "").join(" ");
+        return `${v.invoiceNo || ""} ${v.voucherNo || ""} ${v.party || ""} ${v.bankName || ""} ${itemsText}`.toLowerCase().includes(q);
+      });
+
+      tbody.innerHTML = rows.length
+        ? rows.map(v => {
+            const gst = round2((Number(v.cgst) || 0) + (Number(v.sgst) || 0) + (Number(v.igst) || 0));
+            const itemsStr = (v.lines || []).map(l => `${escHtml(l.itemName)} (${l.qty} ${escHtml(l.unit || "PCS")})`).join(", ") || escHtml(v.particular || "-");
+            const typeBadge = v.type === "Purchase"
+              ? "bg-emerald-100 text-emerald-800"
+              : "bg-blue-100 text-blue-800";
+            return `
+              <tr class="hover:bg-slate-50">
+                <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(v.invoiceNo || v.voucherNo || "")}</td>
+                <td class="px-4 py-2 text-slate-600">${escHtml(v.date || "")}</td>
+                <td class="px-4 py-2"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${typeBadge}">${escHtml(v.type || "Sales")}</span></td>
+                <td class="px-4 py-2 font-medium text-slate-900">${escHtml(v.party || "")}</td>
+                <td class="px-4 py-2 text-slate-600 max-w-xs truncate" title="${itemsStr}">${itemsStr}</td>
+                <td class="px-4 py-2 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
+                <td class="px-4 py-2 text-right">${gst.toFixed(2)}</td>
+                <td class="px-4 py-2 text-right font-bold text-slate-900">${Number(v.total || 0).toFixed(2)}</td>
+                <td class="px-4 py-2 text-center">
+                  <button type="button" onclick="deleteVoucher('${escHtml(v.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button>
+                </td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="9" class="px-4 py-8 text-center text-xs text-slate-400">No matching vouchers in the register.</td></tr>`;
     }
 
-    function updateItemField(id, field, rawVal, rerenderRow = false) {
-      const idx = state.items.findIndex(x => String(x.id) === String(id));
-      if (idx === -1) return;
-      state.items[idx][field] = (field === "gst" || field === "stock" || field === "rate") ? Math.max(0, Number(rawVal) || 0) : String(rawVal || "").trim();
+    function deleteVoucher(id) {
+      state.vouchers = (state.vouchers || []).filter(v => String(v.id) !== String(id));
       saveData();
-      if (field === "stock" && rerenderRow) { renderMasters(); renderClearanceChecklist(); }
-      renderDashboard();
+      refreshAllUI();
+      showToast("Voucher deleted.");
     }
 
-    function addItemMaster() {
-      const name = (document.getElementById("item-name")?.value || "").trim();
-      if (!name) { showToast("Enter Item Name.", "error"); return; }
-      state.items.push({
-        id: "it_" + Date.now(), name,
-        hsn: (document.getElementById("item-hsn")?.value || "").trim(),
-        unit: (document.getElementById("item-unit")?.value || "PCS").trim(),
-        rate: Math.max(0, Number(document.getElementById("item-rate")?.value) || 0),
-        gst: Number(document.getElementById("item-gst")?.value) || 0,
-        stock: Math.max(0, Number(document.getElementById("item-stock")?.value) || 0)
+    function deleteFilteredVouchers() {
+      const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
+      const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
+      const matching = (state.vouchers || []).filter(v => {
+        if (typeFilter !== "ALL" && String(v.type || "").toLowerCase() !== typeFilter.toLowerCase()) return false;
+        if (!q) return true;
+        const itemsText = (v.lines || []).map(l => l.itemName || "").join(" ");
+        return `${v.invoiceNo || ""} ${v.voucherNo || ""} ${v.party || ""} ${itemsText}`.toLowerCase().includes(q);
       });
-      ["item-name", "item-hsn", "item-unit", "item-rate", "item-stock"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
-      saveData(); refreshAllUI(); showToast(`Added "${name}".`);
+      if (!matching.length) { showToast("No filtered vouchers to delete.", "error"); return; }
+      askConfirmDelete(`Delete ${matching.length} filtered voucher(s)?`, () => {
+        const dropIds = new Set(matching.map(v => String(v.id)));
+        state.vouchers = (state.vouchers || []).filter(v => !dropIds.has(String(v.id)));
+        saveData();
+        refreshAllUI();
+        showToast(`Deleted ${matching.length} filtered voucher(s).`);
+      }, "Delete Filtered Vouchers", "Delete Filtered");
     }
 
-    function deleteItemMaster(id) {
-      const target = state.items.find(x => String(x.id) === String(id));
-      askConfirmDelete(`Delete item "${target ? target.name : "this item"}"?`, () => {
-        state.items = state.items.filter(x => String(x.id) !== String(id));
-        saveData(); refreshAllUI(); showToast("Item deleted.");
-      });
+    function deleteAllVouchers() {
+      if (!(state.vouchers || []).length) { showToast("Voucher register is already empty.", "error"); return; }
+      askConfirmDelete(`Delete ALL ${(state.vouchers || []).length} vouchers for "${getActiveCompanyName()}"?`, () => {
+        state.vouchers = [];
+        saveData();
+        refreshAllUI();
+        showToast("All vouchers deleted.");
+      }, "Delete All Vouchers", "Delete All");
+    }
+
+    function xmlEscape(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&apos;");
+    }
+
+    function toTallyDate(ddmmyyyy) {
+      const m = String(ddmmyyyy || "").trim().match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+      if (!m) return "20260401";
+      return `${m[3]}${m[2].padStart(2, "0")}${m[1].padStart(2, "0")}`;
+    }
+
+    function generateTallyXml() {
+      const out = document.getElementById("tally-xml-output");
+      if (!out) return;
+      const cfg = { ...DEFAULT_TAX, ...(state.taxConfig || {}) };
+      const vouchers = state.vouchers || [];
+
+      const vchXml = vouchers.map(v => {
+        const isPurchase = String(v.type).toLowerCase() === "purchase";
+        const vchType = isPurchase ? "Purchase" : "Sales";
+        const mainLedger = isPurchase ? cfg.purchase : cfg.sales;
+        const partySign = isPurchase ? "" : "-";
+        const ledgerSign = isPurchase ? "-" : "";
+        const dt = toTallyDate(v.date);
+        const inv = xmlEscape(v.invoiceNo || v.voucherNo || "");
+        const party = xmlEscape(v.party || "Cash");
+        const total = Number(v.total || 0).toFixed(2);
+        const taxable = Number(v.taxable || 0).toFixed(2);
+        const cgst = Number(v.cgst || 0).toFixed(2);
+        const sgst = Number(v.sgst || 0).toFixed(2);
+        const igst = Number(v.igst || 0).toFixed(2);
+
+        const invEntries = (v.lines || []).map(l => {
+          const qty = Number(l.qty || 1);
+          const rate = Number(l.rate || 0);
+          const amt = Number(l.taxable || 0);
+          return `
+        <ALLINVENTORYENTRIES.LIST>
+          <STOCKITEMNAME>${xmlEscape(l.itemName || mainLedger)}</STOCKITEMNAME>
+          <ISDEEMEDPOSITIVE>${isPurchase ? "Yes" : "No"}</ISDEEMEDPOSITIVE>
+          <RATE>${rate.toFixed(2)}/${xmlEscape(l.unit || "PCS")}</RATE>
+          <AMOUNT>${ledgerSign}${amt.toFixed(2)}</AMOUNT>
+          <ACTUALQTY>${isPurchase ? "" : "-"}${qty} ${xmlEscape(l.unit || "PCS")}</ACTUALQTY>
+          <BILLEDQTY>${isPurchase ? "" : "-"}${qty} ${xmlEscape(l.unit || "PCS")}</BILLEDQTY>
+        </ALLINVENTORYENTRIES.LIST>`;
+        }).join("");
+
+        const taxEntries = [
+          Number(cgst) > 0 ? `<LEDGERENTRIES.LIST><LEDGERNAME>${xmlEscape(cfg.cgst)}</LEDGERNAME><AMOUNT>${ledgerSign}${cgst}</AMOUNT></LEDGERENTRIES.LIST>` : "",
+          Number(sgst) > 0 ? `<LEDGERENTRIES.LIST><LEDGERNAME>${xmlEscape(cfg.sgst)}</LEDGERNAME><AMOUNT>${ledgerSign}${sgst}</AMOUNT></LEDGERENTRIES.LIST>` : "",
+          Number(igst) > 0 ? `<LEDGERENTRIES.LIST><LEDGERNAME>${xmlEscape(cfg.igst)}</LEDGERNAME><AMOUNT>${ledgerSign}${igst}</AMOUNT></LEDGERENTRIES.LIST>` : ""
+        ].filter(Boolean).join("");
+
+        return `    <TALLYMESSAGE xmlns:UDF="TallyUDF">
+      <VOUCHER VCHTYPE="${vchType}" ACTION="Create">
+        <DATE>${dt}</DATE>
+        <VOUCHERTYPENAME>${vchType}</VOUCHERTYPENAME>
+        <VOUCHERNUMBER>${inv}</VOUCHERNUMBER>
+        <PARTYLEDGERNAME>${party}</PARTYLEDGERNAME>
+        <LEDGERENTRIES.LIST>
+          <LEDGERNAME>${party}</LEDGERNAME>
+          <ISPARTYLEDGER>Yes</ISPARTYLEDGER>
+          <AMOUNT>${partySign}${total}</AMOUNT>
+        </LEDGERENTRIES.LIST>
+        <LEDGERENTRIES.LIST>
+          <LEDGERNAME>${xmlEscape(mainLedger)}</LEDGERNAME>
+          <AMOUNT>${ledgerSign}${taxable}</AMOUNT>
+        </LEDGERENTRIES.LIST>${taxEntries}${invEntries}
+      </VOUCHER>
+    </TALLYMESSAGE>`;
+      }).join("\n");
+
+      const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<ENVELOPE>
+  <HEADER>
+    <TALLYREQUEST>Import Data</TALLYREQUEST>
+  </HEADER>
+  <BODY>
+    <IMPORTDATA>
+      <REQUESTDESC>
+        <REPORTNAME>Vouchers</REPORTNAME>
+        <STATICVARIABLES>
+          <SVCURRENTCOMPANY>${xmlEscape(getActiveCompanyName())}</SVCURRENTCOMPANY>
+        </STATICVARIABLES>
+      </REQUESTDESC>
+      <REQUESTDATA>
+${vchXml}
+      </REQUESTDATA>
+    </IMPORTDATA>
+  </BODY>
+</ENVELOPE>`;
+
+      out.value = xml;
+      showToast(`Generated Tally XML for ${vouchers.length} voucher(s).`);
+    }
+
+    function downloadTallyXml() {
+      const out = document.getElementById("tally-xml-output");
+      if (!out || !out.value.trim()) generateTallyXml();
+      const blob = new Blob([out.value], { type: "application/xml;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${getActiveCompanyName().replace(/[^a-z0-9_-]/gi, "_")}_Tally_Vouchers.xml`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
+    }
+
+    function runMultiSplitPreset() {
+      const targetEl = document.getElementById("rand-target");
+      const minEl = document.getElementById("rand-min");
+      const maxEl = document.getElementById("rand-max");
+      if (targetEl) targetEl.value = "500000";
+      if (minEl) minEl.value = "3500";
+      if (maxEl) maxEl.value = "24500";
+      generateRandomizedBills();
     }
 
     function downloadSampleItemsExcel() {
-      if (typeof XLSX === "undefined") return;
-      const sample = [{ "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "GST %": 28, "Stock": 150, "Rate": 395 }];
+      if (typeof XLSX === "undefined") { showToast("Excel library not loaded yet.", "error"); return; }
+      const sample = [
+        { "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "Rate": 390, "GST %": 28, "Stock": 120 },
+        { "Item Name": "TMT Steel Bar 12mm", "HSN": "7214", "Unit": "KG", "Rate": 62, "GST %": 18, "Stock": 450 }
+      ];
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items_Sample");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items_Master");
       const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = "SmartAccounts_Items_Sample.xlsx"; document.body.appendChild(a); a.click();
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "Items_Master_Sample.xlsx";
+      document.body.appendChild(a);
+      a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
     }
 
@@ -1305,296 +2779,185 @@
           rows.forEach((r, idx) => {
             const name = String(r["Item Name"] || r["Name"] || r["Item"] || "").trim();
             if (!name) return;
-            state.items.push({
-              id: "it_imp_" + Date.now() + "_" + idx, name,
-              hsn: String(r["HSN"] || r["HSN/SAC"] || "").trim(),
-              unit: String(r["Unit"] || "PCS").trim(),
+            state.items.unshift({
+              id: "it_imp_" + Date.now() + "_" + idx,
+              name,
+              hsn: String(r["HSN"] || r["HSN/SAC"] || "9999").trim(),
+              unit: String(r["Unit"] || "PCS").trim().toUpperCase(),
+              rate: Math.max(0, Number(r["Rate"] || r["Std Rate"] || 0) || 0),
               gst: Number(r["GST %"] || r["GST"] || 18) || 0,
-              stock: Math.max(0, Number(r["Stock"] || r["Qty"] || 0) || 0),
-              rate: Math.max(0, Number(r["Rate"] || 0) || 0)
+              stock: Number(r["Stock"] || r["Qty"] || 0) || 0
             });
             added++;
           });
-          saveData(); refreshAllUI(); showToast(`Imported ${added} item(s).`);
-        } catch { showToast("Failed to read Excel file.", "error"); }
+          saveData();
+          refreshAllUI();
+          showToast(added ? `Imported ${added} item(s).` : "No valid items found in sheet.", added ? "success" : "error");
+        } catch {
+          showToast("Could not import items Excel file.", "error");
+        }
         evt.target.value = "";
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function renderMasters() {
-      const itemTbody = document.getElementById("items-master-tbody");
-      if (itemTbody) {
-        itemTbody.innerHTML = state.items.map(it => {
-          const isLow = Number(it.stock) <= 2;
-          return `
-            <tr class="${isLow ? "bg-rose-50/70" : "bg-emerald-50/20 hover:bg-slate-50"}">
-              <td class="px-3 py-2">
-                <input type="text" value="${escHtml(it.name)}" onchange="updateItemField('${escHtml(it.id)}','name',this.value)" class="w-full min-w-[160px] px-2 py-1 rounded border border-slate-200 bg-white text-xs font-medium" />
-                <span class="mt-1 inline-flex items-center px-2 py-0.5 rounded text-[10px] font-semibold ${isLow ? "bg-rose-100 text-rose-700" : "bg-emerald-100 text-emerald-700"}">${isLow ? "Low Stock" : "Available"}</span>
-              </td>
-              <td class="px-3 py-2"><input type="text" value="${escHtml(it.hsn || "")}" onchange="updateItemField('${escHtml(it.id)}','hsn',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-xs" /></td>
-              <td class="px-3 py-2"><input type="text" value="${escHtml(it.unit || "PCS")}" onchange="updateItemField('${escHtml(it.id)}','unit',this.value)" class="w-16 px-2 py-1 rounded border border-slate-200 bg-white text-xs" /></td>
-              <td class="px-3 py-2 text-center">
-                <select onchange="updateItemField('${escHtml(it.id)}','gst',this.value)" class="px-2 py-1 rounded border border-slate-200 bg-white text-xs">
-                  ${[0, 5, 12, 18, 28].map(r => `<option value="${r}" ${Number(it.gst) === r ? "selected" : ""}>${r}%</option>`).join("")}
-                </select>
-              </td>
-              <td class="px-3 py-2 text-right">
-                <div class="inline-flex items-center justify-end gap-1">
-                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', -10)" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-bold">-10</button>
-                  <input type="number" step="any" value="${Number(it.stock) || 0}" onchange="updateItemField('${escHtml(it.id)}','stock',this.value,true)" class="w-20 px-2 py-1 rounded border border-slate-300 bg-white text-right text-xs font-bold tabular-nums" />
-                  <button type="button" onclick="adjustItemStock('${escHtml(it.id)}', 10)" class="px-2 py-1 rounded border border-slate-300 bg-white text-[11px] font-bold">+10</button>
-                </div>
-              </td>
-              <td class="px-3 py-2 text-right"><input type="number" step="any" value="${Number(it.rate) || 0}" onchange="updateItemField('${escHtml(it.id)}','rate',this.value)" class="w-24 px-2 py-1 rounded border border-slate-200 bg-white text-right text-xs tabular-nums" /></td>
-              <td class="px-3 py-2 text-center"><button type="button" onclick="deleteItemMaster('${escHtml(it.id)}')" class="text-rose-600 hover:text-rose-800 px-2 py-1"><i class="fa-solid fa-trash"></i></button></td>
-            </tr>
-          `;
-        }).join("");
-      }
-      const partyTbody = document.getElementById("parties-master-tbody");
-      if (partyTbody) {
-        partyTbody.innerHTML = state.parties.map(p => `
-          <tr class="hover:bg-slate-50">
-            <td class="px-4 py-2 font-medium text-slate-900">${escHtml(p.name)}</td>
-            <td class="px-4 py-2 text-slate-600">${escHtml(p.group || "")}</td>
-            <td class="px-4 py-2 font-mono text-slate-600">${escHtml(p.gstin || "-")}</td>
-            <td class="px-4 py-2 text-slate-600">${escHtml(p.state || "")}</td>
-            <td class="px-4 py-2 text-center"><button type="button" onclick="deletePartyMaster('${escHtml(p.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button></td>
-          </tr>
-        `).join("");
-      }
-    }
-
-    function addPartyMaster() {
-      const name = (document.getElementById("party-name")?.value || "").trim();
-      if (!name) { showToast("Enter Party / Ledger name.", "error"); return; }
-      state.parties.push({
-        id: "p_" + Date.now(), name,
-        group: document.getElementById("party-group")?.value || "Sundry Debtors",
-        gstin: (document.getElementById("party-gstin")?.value || "").trim().toUpperCase(),
-        state: (document.getElementById("party-state")?.value || "Assam").trim()
-      });
-      document.getElementById("party-name").value = ""; document.getElementById("party-gstin").value = "";
-      saveData(); refreshAllUI(); showToast(`Added ledger "${name}".`);
-    }
-
-    function deletePartyMaster(id) {
-      const target = state.parties.find(p => String(p.id) === String(id));
-      askConfirmDelete(`Delete ledger "${target ? target.name : "this party"}"?`, () => {
-        state.parties = state.parties.filter(p => String(p.id) !== String(id));
-        saveData(); refreshAllUI(); showToast("Ledger deleted.");
-      });
-    }
-
-    function renderTaxPage() {
-      const map = { "tax-cgst": state.taxConfig.cgst, "tax-sgst": state.taxConfig.sgst, "tax-igst": state.taxConfig.igst, "tax-round": state.taxConfig.round, "tax-sales": state.taxConfig.sales, "tax-purchase": state.taxConfig.purchase };
-      Object.entries(map).forEach(([id, val]) => { const el = document.getElementById(id); if (el) el.value = val || ""; });
-    }
-
-    function saveTaxConfig() {
-      state.taxConfig = {
-        cgst: document.getElementById("tax-cgst")?.value || "Output CGST",
-        sgst: document.getElementById("tax-sgst")?.value || "Output SGST",
-        igst: document.getElementById("tax-igst")?.value || "Output IGST",
-        round: document.getElementById("tax-round")?.value || "Round Off",
-        sales: document.getElementById("tax-sales")?.value || "GST Sales",
-        purchase: document.getElementById("tax-purchase")?.value || "GST Purchase"
-      };
-      saveData(); showToast("Tax ledgers saved.");
-    }
-
-    function buildMultiItemLines(billBudget, pool, isInterState, strictStock = false, remainingStockMap = null) {
-      const wantSingle = Math.random() < 0.055 || pool.length === 1;
-      const desiredCount = wantSingle ? 1 : Math.min(pool.length, 2 + Math.floor(Math.random() * 3));
-      const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, desiredCount);
-      const lines = [];
-      let remainingBudget = billBudget;
-
-      picked.forEach((it, idx) => {
-        const share = idx === picked.length - 1 ? remainingBudget : remainingBudget * (0.3 + Math.random() * 0.4);
-        const gstRate = Number(it.gst) || 0;
-        const unitRate = Math.max(1, Number(it.rate) || 100);
-        const unitGross = unitRate * (1 + gstRate / 100);
-        let qty = Math.max(1, Math.round(share / unitGross));
-        if (strictStock && remainingStockMap) {
-          const avail = remainingStockMap.get(it.id) ?? Number(it.stock);
-          qty = Math.min(qty, Math.max(0, Math.floor(avail - 2)));
-          if (qty <= 0) return;
-          remainingStockMap.set(it.id, avail - qty);
-        }
-        const taxable = round2(qty * unitRate);
-        const gstAmt = round2(taxable * (gstRate / 100));
-        const cgst = isInterState ? 0 : round2(gstAmt / 2);
-        const sgst = isInterState ? 0 : round2(gstAmt - cgst);
-        const igst = isInterState ? gstAmt : 0;
-        const lineGross = round2(taxable + cgst + sgst + igst);
-        remainingBudget = Math.max(0, remainingBudget - lineGross);
-        lines.push({ itemId: it.id, itemName: it.name, hsn: it.hsn || "", unit: it.unit || "PCS", qty, rate: unitRate, gstRate, taxable, cgst, sgst, igst, total: lineGross });
-      });
-      return lines;
-    }
-
-    function generateRandomizedBills() {
-      const prefix = (document.getElementById("rand-vch-prefix")?.value || "SA/").trim();
-      const startNum = parseInt(document.getElementById("rand-vch-num")?.value, 10) || 101;
-      const target = Math.max(100, Number(document.getElementById("rand-target")?.value) || 150000);
-      const minBill = Math.max(100, Number(document.getElementById("rand-min")?.value) || 2000);
-      const maxBill = Math.max(minBill, Number(document.getElementById("rand-max")?.value) || 9900);
-      const party = document.getElementById("rand-party")?.value || (state.parties[0]?.name || "Cash");
-      const dateStart = document.getElementById("rand-date-start")?.value || "01/04/2026";
-      const dateEnd = document.getElementById("rand-date-end")?.value || "30/04/2026";
-      const cluster = !!document.getElementById("rand-cluster-dates")?.checked;
-      const selItemVal = document.getElementById("rand-item")?.value || "__MULTI_MIX__";
-      const pool = selItemVal === "__MULTI_MIX__" ? state.items : state.items.filter(x => String(x.id) === String(selItemVal));
-
-      const billTargets = [];
-      let rem = target;
-      while (rem > 0.5) {
-        const amt = rem <= maxBill ? rem : round2(minBill + Math.random() * (maxBill - minBill));
-        billTargets.push(round2(amt));
-        rem = round2(rem - amt);
-      }
-
-      const dates = buildClusteredDates(dateStart, dateEnd, billTargets.length, cluster);
-      pendingRandBills = billTargets.map((bAmt, idx) => {
-        const vchNo = `${prefix}${startNum + idx}`;
-        const lines = buildMultiItemLines(bAmt, pool, false, false, null);
-        const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
-        const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
-        const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
-        const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
-        const exactTotal = round2(taxable + cgst + sgst + igst);
-        const roundedTotal = Math.round(exactTotal);
-        return { id: "v_" + Date.now() + "_" + idx, voucherNo: vchNo, invoiceNo: vchNo, date: dates[idx], type: "Sales", party, lines, taxable, cgst, sgst, igst, roundOff: round2(roundedTotal - exactTotal), total: roundedTotal };
-      });
-
-      const sum = round2(pendingRandBills.reduce((s, b) => s + b.total, 0));
-      document.getElementById("rand-preview-count").textContent = pendingRandBills.length;
-      document.getElementById("rand-preview-sum").textContent = fmtINR(sum);
-      document.getElementById("rand-preview-tbody").innerHTML = pendingRandBills.map(b => `
-        <tr>
-          <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
-          <td class="px-4 py-2">${escHtml(b.date)}</td>
-          <td class="px-4 py-2">${escHtml(b.party)}</td>
-          <td class="px-4 py-2 text-slate-700">${b.lines.map(l => `${escHtml(l.itemName)} (${l.qty})`).join(", ")}</td>
-          <td class="px-4 py-2 text-right">${b.taxable.toFixed(2)}</td>
-          <td class="px-4 py-2 text-right font-semibold">${b.total.toFixed(2)}</td>
-        </tr>
-      `).join("");
-      document.getElementById("rand-preview-card").classList.remove("hidden");
-    }
-
-    function runMultiSplitPreset() {
-      document.getElementById("rand-target").value = 500000;
-      document.getElementById("rand-min").value = 3500;
-      document.getElementById("rand-max").value = 9900;
-      document.getElementById("rand-item").value = "__MULTI_MIX__";
-      generateRandomizedBills();
-      showToast("₹5,00,000 split into multi-item bills.");
-    }
-
-    function renderRegister() {
-      const tbody = document.getElementById("register-tbody");
-      if (!tbody) return;
-      const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
-      const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
-      const filtered = state.vouchers.filter(v => {
-        if (typeFilter !== "ALL" && String(v.type).toLowerCase() !== typeFilter.toLowerCase()) return false;
-        if (!q) return true;
-        const itemStr = (v.lines || []).map(l => l.itemName).join(" ").toLowerCase();
-        return String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q) || itemStr.includes(q);
-      });
-      tbody.innerHTML = filtered.length
-        ? filtered.map(v => {
-            const gst = round2((v.cgst || 0) + (v.sgst || 0) + (v.igst || 0));
-            const itemsSummary = (v.lines || []).map(l => `<span class="inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] mr-1 mb-0.5">${escHtml(l.itemName)} ×${l.qty}</span>`).join("") || "-";
-            return `
-              <tr class="hover:bg-slate-50">
-                <td class="px-4 py-2 font-semibold text-slate-900">${escHtml(v.invoiceNo)}</td>
-                <td class="px-4 py-2 text-slate-600">${escHtml(v.date)}</td>
-                <td class="px-4 py-2"><span class="px-2 py-0.5 rounded text-[10px] font-semibold ${v.type === "Purchase" ? "bg-emerald-50 text-emerald-700" : "bg-indigo-50 text-indigo-700"}">${escHtml(v.type)}</span></td>
-                <td class="px-4 py-2 text-slate-800">${escHtml(v.party)}</td>
-                <td class="px-4 py-2 max-w-xs">${itemsSummary}</td>
-                <td class="px-4 py-2 text-right">${Number(v.taxable || 0).toFixed(2)}</td>
-                <td class="px-4 py-2 text-right">${gst.toFixed(2)}</td>
-                <td class="px-4 py-2 text-right font-semibold">${Number(v.total || 0).toFixed(2)}</td>
-                <td class="px-4 py-2 text-center"><button type="button" onclick="deleteSingleVoucher('${escHtml(v.id)}')" class="text-rose-600 hover:text-rose-800"><i class="fa-solid fa-trash"></i></button></td>
-              </tr>
-            `;
-          }).join("")
-        : `<tr><td colspan="9" class="px-4 py-8 text-center text-xs text-slate-400">No vouchers found.</td></tr>`;
-    }
-
-    function deleteSingleVoucher(id) { state.vouchers = state.vouchers.filter(v => String(v.id) !== String(id)); saveData(); refreshAllUI(); showToast("Bill deleted."); }
-    function deleteFilteredVouchers() {
-      const typeFilter = document.getElementById("reg-type-filter")?.value || "ALL";
-      const q = (document.getElementById("reg-search")?.value || "").trim().toLowerCase();
-      const before = state.vouchers.length;
-      state.vouchers = state.vouchers.filter(v => {
-        const matchType = typeFilter === "ALL" || String(v.type).toLowerCase() === typeFilter.toLowerCase();
-        const itemStr = (v.lines || []).map(l => l.itemName).join(" ").toLowerCase();
-        const matchQ = !q || String(v.invoiceNo || "").toLowerCase().includes(q) || String(v.party || "").toLowerCase().includes(q) || itemStr.includes(q);
-        return !(matchType && matchQ);
-      });
-      saveData(); refreshAllUI(); showToast(`Deleted ${before - state.vouchers.length} filtered bill(s).`);
-    }
-    function deleteAllVouchers() {
-      const count = state.vouchers.length;
-      if (!count) { showToast("No bills to delete."); return; }
-      state.vouchers = []; saveData(); refreshAllUI(); showToast(`Deleted all ${count} bills.`);
-    }
+    const GST_STATE_MAP = {
+      "01": "Jammu and Kashmir", "02": "Himachal Pradesh", "03": "Punjab", "04": "Chandigarh",
+      "05": "Uttarakhand", "06": "Haryana", "07": "Delhi", "08": "Rajasthan", "09": "Uttar Pradesh",
+      "10": "Bihar", "11": "Sikkim", "12": "Arunachal Pradesh", "13": "Nagaland", "14": "Manipur",
+      "15": "Mizoram", "16": "Tripura", "17": "Meghalaya", "18": "Assam", "19": "West Bengal",
+      "20": "Jharkhand", "21": "Odisha", "22": "Chhattisgarh", "23": "Madhya Pradesh", "24": "Gujarat",
+      "25": "Daman and Diu", "26": "Dadra and Nagar Haveli", "27": "Maharashtra", "28": "Andhra Pradesh",
+      "29": "Karnataka", "30": "Goa", "31": "Lakshadweep", "32": "Kerala", "33": "Tamil Nadu",
+      "34": "Puducherry", "35": "Andaman and Nicobar Islands", "36": "Telangana", "37": "Andhra Pradesh",
+      "38": "Ladakh"
+    };
 
     function importGstr2aFile(evt) {
       const file = evt.target.files?.[0];
       if (!file) return;
+      const homeStateRaw = (document.getElementById("g2a-home-state")?.value || "18-Assam").trim();
+      const homeCodeMatch = homeStateRaw.match(/^(\d{2})/);
+      const homeStateCode = homeCodeMatch ? homeCodeMatch[1] : "18";
+      const homeStateName = GST_STATE_MAP[homeStateCode] || homeStateRaw.replace(/^\d{2}[\-\s]*/, "") || "Assam";
+      const purchaseLedger = (document.getElementById("g2a-purchase-ledger")?.value || "GST Purchase").trim();
+      const autoParties = !!document.getElementById("g2a-auto-parties")?.checked;
+      const autoTaxCode = !!document.getElementById("g2a-auto-taxcode")?.checked;
+      const selectedItemId = document.getElementById("g2a-default-item")?.value || "__AUTO_CODE__";
+
       const reader = new FileReader();
       reader.onload = e => {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-          const sheetName = wb.SheetNames.find(n => /not\s*in\s*rec/i.test(n)) || wb.SheetNames[0];
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { defval: "" });
-          let imported = 0;
-          rows.forEach((r, idx) => {
-            const invNo = String(r["Invoice No"] || r["Invoice Number"] || r["Inv No"] || "").trim();
-            if (!invNo) return;
-            const party = String(r["Supplier Name"] || r["Party Name"] || r["Trade Name"] || "Sundry Creditor").trim();
-            const taxable = round2(Number(r["Taxable Value"] || r["Taxable"] || 0) || 0);
-            const cgst = round2(Number(r["CGST"] || r["CGST Amount"] || 0) || 0);
-            const sgst = round2(Number(r["SGST"] || r["SGST Amount"] || 0) || 0);
-            const igst = round2(Number(r["IGST"] || r["IGST Amount"] || 0) || 0);
-            const total = round2(Number(r["Invoice Value"] || r["Total"] || (taxable + cgst + sgst + igst)) || 0);
-            state.vouchers.unshift({
-              id: "g2a_" + Date.now() + "_" + idx, voucherNo: invNo, invoiceNo: invNo,
-              date: String(r["Invoice Date"] || r["Date"] || "01/04/2026").trim(), type: "Purchase", party,
-              lines: [{ itemName: "Purchase Goods", hsn: "9999", unit: "PCS", qty: 1, rate: taxable, gstRate: 18, taxable, cgst, sgst, igst, total }],
-              taxable, cgst, sgst, igst, roundOff: 0, total
+          const matrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+          const gstinRegex = /\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\b/i;
+
+          let currentParty = "";
+          let currentGSTIN = "";
+          pendingG2aBills = [];
+
+          for (let r = 0; r < matrix.length; r++) {
+            const row = matrix[r] || [];
+            const fullRowText = row.slice(0, 25).map(c => String(c || "").trim()).filter(Boolean).join(" ");
+            const gstMatch = fullRowText.match(gstinRegex);
+            if (gstMatch) {
+              currentGSTIN = gstMatch[0].toUpperCase();
+              const before = fullRowText.split("(")[0].split(currentGSTIN)[0].replace(/^m\/s\s+/i, "").replace(/as per records/i, "").trim();
+              if (before) currentParty = before;
+            }
+
+            const statusText = String(row[1] || "").trim();
+            const invCol = String(row[18] || row[0] || "").trim();
+            const isNotInRec = /not\s*in\s*rec/i.test(statusText);
+            const hasFlatInv = !statusText && invCol && !/invoice\s*no/i.test(invCol) && (Number(String(row[22] || row[5] || 0).replace(/,/g, "")) > 0);
+
+            if (!isNotInRec && !hasFlatInv) continue;
+
+            const invoiceNo = String(row[18] || row[0] || `G2A-${r + 1}`).trim();
+            const invoiceDate = normalizeExcelDate(row[20] || row[1] || "01/04/2026");
+            const taxableVal = round2(Number(String(row[22] ?? row[5] ?? 0).replace(/,/g, "")) || 0);
+            let rateVal = Number(String(row[23] ?? 0).replace(/,/g, "")) || 0;
+            const taxVal = round2(Number(String(row[24] ?? row[6] ?? 0).replace(/,/g, "")) || 0);
+
+            if (autoTaxCode && rateVal === 0 && taxableVal > 0 && taxVal > 0) {
+              rateVal = round2((taxVal / taxableVal) * 100);
+            }
+
+            const stateCode = currentGSTIN.length === 15 ? currentGSTIN.slice(0, 2) : homeStateCode;
+            const mappedState = GST_STATE_MAP[stateCode] || "";
+            const isInterstate = stateCode && stateCode !== homeStateCode;
+            const posVal = isInterstate ? (mappedState || String(row[19] || "").trim() || "Other State") : homeStateName;
+
+            const igstVal = isInterstate ? taxVal : 0;
+            const cgstVal = isInterstate ? 0 : round2(taxVal / 2);
+            const sgstVal = isInterstate ? 0 : round2(taxVal - cgstVal);
+            const totalVal = round2(taxableVal + cgstVal + sgstVal + igstVal);
+
+            const customItem = selectedItemId !== "__AUTO_CODE__" ? state.items.find(it => String(it.id) === String(selectedItemId)) : null;
+            const rateLabel = Number.isInteger(rateVal) ? String(rateVal) : String(round2(rateVal));
+            const appliedItemName = customItem ? customItem.name : `Purchase Goods @${rateLabel}%`;
+
+            const partyName = currentParty || "Sundry Creditor";
+            if (autoParties && partyName && !state.parties.some(p => p.name.toLowerCase() === partyName.toLowerCase())) {
+              state.parties.push({
+                id: "p_g2a_" + Date.now() + "_" + r,
+                name: partyName,
+                group: "Sundry Creditors",
+                gstin: currentGSTIN,
+                state: posVal,
+                includeInSales: false
+              });
+            }
+
+            pendingG2aBills.push({
+              id: "g2av_" + Date.now() + "_" + r,
+              voucherNo: invoiceNo,
+              invoiceNo,
+              date: invoiceDate,
+              type: "Purchase",
+              party: partyName,
+              gstin: currentGSTIN,
+              pos: posVal,
+              particular: purchaseLedger,
+              lines: [{ itemName: appliedItemName, qty: "", rate: 0, gstRate: rateVal, taxable: taxableVal, total: totalVal }],
+              taxable: taxableVal,
+              cgst: cgstVal,
+              sgst: sgstVal,
+              igst: igstVal,
+              roundOff: 0,
+              total: totalVal
             });
-            imported++;
-          });
-          saveData(); refreshAllUI(); showToast(`Imported ${imported} Purchase bill(s).`);
-        } catch { showToast("Could not parse GSTR-2A file.", "error"); }
+          }
+
+          const taxSum = round2(pendingG2aBills.reduce((s, b) => s + (b.taxable || 0), 0));
+          const totSum = round2(pendingG2aBills.reduce((s, b) => s + (b.total || 0), 0));
+          document.getElementById("g2a-preview-count").textContent = pendingG2aBills.length;
+          document.getElementById("g2a-preview-taxable").textContent = fmtINR(taxSum);
+          document.getElementById("g2a-preview-total").textContent = fmtINR(totSum);
+          document.getElementById("g2a-preview-tbody").innerHTML = pendingG2aBills.map(b => `
+            <tr class="hover:bg-slate-50">
+              <td class="px-4 py-2 font-semibold text-indigo-700">${escHtml(b.invoiceNo)}</td>
+              <td class="px-4 py-2">${escHtml(b.date)}</td>
+              <td class="px-4 py-2"><div class="font-medium text-slate-900">${escHtml(b.party)}</div><div class="text-[10px] text-slate-400">${escHtml(b.gstin || "")}</div></td>
+              <td class="px-4 py-2"><span class="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold">${escHtml(b.lines?.[0]?.itemName || purchaseLedger)}</span></td>
+              <td class="px-4 py-2 text-right">${Number(b.taxable || 0).toFixed(2)}</td>
+              <td class="px-4 py-2 text-right">${Number(b.cgst || 0).toFixed(2)}</td>
+              <td class="px-4 py-2 text-right">${Number(b.sgst || 0).toFixed(2)}</td>
+              <td class="px-4 py-2 text-right">${Number(b.igst || 0).toFixed(2)}</td>
+              <td class="px-4 py-2 text-right font-bold">${Number(b.total || 0).toFixed(2)}</td>
+            </tr>
+          `).join("");
+          document.getElementById("g2a-preview-card")?.classList.remove("hidden");
+          showToast(pendingG2aBills.length ? `Auto-coded ${pendingG2aBills.length} GSTR-2A/2B purchase bill(s).` : "No matching 2A/2B rows found.", pendingG2aBills.length ? "success" : "error");
+        } catch {
+          showToast("Could not parse GSTR-2A/2B file.", "error");
+        }
         evt.target.value = "";
       };
       reader.readAsArrayBuffer(file);
     }
 
-    function generateTallyXml() {
-      const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<ENVELOPE>\n  <HEADER><TALLYREQUEST>Import Data</TALLYREQUEST></HEADER>\n  <BODY>\n    <IMPORTDATA>\n      <REQUESTDESC><REPORTNAME>Vouchers</REPORTNAME></REQUESTDESC>\n      <REQUESTDATA>\n` +
-        state.vouchers.map(v => `        <TALLYMESSAGE><VOUCHER VCHTYPE="${escHtml(v.type)}" ACTION="Create"><DATE>${escHtml(v.date)}</DATE><VOUCHERNUMBER>${escHtml(v.voucherNo)}</VOUCHERNUMBER><PARTYLEDGERNAME>${escHtml(v.party)}</PARTYLEDGERNAME></VOUCHER></TALLYMESSAGE>`).join("\n") +
-        `\n      </REQUESTDATA>\n    </IMPORTDATA>\n  </BODY>\n</ENVELOPE>`;
-      document.getElementById("tally-xml-output").value = xml;
-      showToast("Tally XML generated.");
+    function commitGstr2aBills() {
+      if (!pendingG2aBills.length) return;
+      state.vouchers = [...pendingG2aBills, ...state.vouchers];
+      const count = pendingG2aBills.length;
+      pendingG2aBills = [];
+      document.getElementById("g2a-preview-card")?.classList.add("hidden");
+      saveData();
+      refreshAllUI();
+      showToast(`Imported ${count} GSTR-2A/2B purchase bill(s) into Voucher Register.`);
     }
 
-    function downloadTallyXml() {
-      if (!document.getElementById("tally-xml-output").value) generateTallyXml();
-      const blob = new Blob([document.getElementById("tally-xml-output").value], { type: "application/xml" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = `${getActiveCompanyName().replace(/[^a-z0-9_-]/gi, "_")}_Tally.xml`;
-      document.body.appendChild(a); a.click();
-      setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
+    function refreshAllUI() {
+      populateSelects();
+      loadTaxConfigInputs();
+      renderDashboard();
+      renderBankRegistry();
+      renderMasters();
+      renderRegister();
+      renderBankReceiptsTable();
+      recalcBankReceiptSummary();
+      renderClearanceChecklist();
     }
 
     function resetSampleData() {
