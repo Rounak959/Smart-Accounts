@@ -724,6 +724,9 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="text-sm font-bold text-slate-900">Inventory Items Master (Inline Edit &amp; Excel Import)</h3>
               <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="stock-threshold-toggle-btn" onclick="toggleStockThresholdGuard()" class="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100">
+                  Stock Threshold (&gt; 2): ON
+                </button>
                 <button type="button" onclick="downloadSampleItemsExcel()" class="px-3 py-1.5 rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-semibold hover:bg-indigo-100">
                   <i class="fa-solid fa-download mr-1"></i> Sample Excel (.xlsx)
                 </button>
@@ -814,6 +817,9 @@
               <input id="reg-search" type="text" oninput="renderRegister()" placeholder="Search invoice no, party, item..." class="w-64 px-3 py-2 rounded-lg border border-slate-300 text-xs outline-none" />
             </div>
             <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="reg-roundoff-btn" onclick="toggleSalesRoundOff()" class="px-3 py-2 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold">
+                <i class="fa-solid fa-coins mr-1"></i> Round Off: ON
+              </button>
               <button type="button" onclick="exportExcel('BOTH')" class="px-3.5 py-2 rounded-lg bg-[#f4c430] hover:bg-amber-300 text-[#112e63] text-xs font-bold shadow-sm">
                 <i class="fa-solid fa-file-excel mr-1"></i> Export Both (.xlsx)
               </button>
@@ -1027,7 +1033,7 @@
 
     let companies = [];
     let activeCompanyId = "comp_default";
-    let state = { items: [], parties: [], vouchers: [], banks: [], taxConfig: { ...DEFAULT_TAX } };
+    let state = { items: [], parties: [], vouchers: [], banks: [], stockThresholdEnabled: true, salesRoundOffEnabled: true, taxConfig: { ...DEFAULT_TAX } };
     let activeBankId = "";
     let pendingClearanceBills = [];
     let pendingRandBills = [];
@@ -1158,6 +1164,64 @@
       if (/suspense/.test(clean)) return true;
       const found = state.parties.find(p => String(p.name || "").trim().toLowerCase() === clean);
       return found ? found.includeInSales === false : false;
+    }
+    function isStockThresholdEnabled() {
+      return state.stockThresholdEnabled !== false;
+    }
+    function isSalesRoundOffEnabled() {
+      return state.salesRoundOffEnabled !== false;
+    }
+    function toggleSalesRoundOff() {
+      state.salesRoundOffEnabled = !isSalesRoundOffEnabled();
+      saveData();
+      syncSalesRoundOffButton();
+      renderRegister();
+      showToast(isSalesRoundOffEnabled() ? "Sales Round Off enabled." : "Sales Round Off turned OFF.");
+    }
+    function syncSalesRoundOffButton() {
+      const btn = document.getElementById("reg-roundoff-btn");
+      if (!btn) return;
+      const enabled = isSalesRoundOffEnabled();
+      btn.textContent = enabled ? "Round Off: ON" : "Round Off: OFF";
+      btn.className = enabled
+        ? "px-3 py-2 rounded-lg border border-indigo-300 bg-indigo-50 hover:bg-indigo-100 text-indigo-800 text-xs font-semibold"
+        : "px-3 py-2 rounded-lg border border-slate-300 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold";
+    }
+    function hasUsableStock(item) {
+      if (!isStockThresholdEnabled()) return true;
+      return Number(item?.stock) > 2;
+    }
+    function ensurePartyLedgerExists(name, group = "Sundry Debtors", gstin = "", stateName = "Assam") {
+      const clean = String(name || "").trim();
+      if (!clean) return false;
+      const exists = (state.parties || []).some(p => String(p.name || "").trim().toLowerCase() === clean.toLowerCase());
+      if (exists) return false;
+      const isSuspense = /suspense/i.test(`${clean} ${group}`);
+      const inferredGroup = group || (/cash/i.test(clean) ? "Cash-in-Hand" : (/^upi$/i.test(clean) ? "UPI Clearing" : "Sundry Debtors"));
+      state.parties.push({
+        id: "p_auto_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        name: clean,
+        group: inferredGroup,
+        gstin: String(gstin || "").trim().toUpperCase(),
+        state: stateName || "Assam",
+        includeInSales: !isSuspense
+      });
+      return true;
+    }
+    function toggleStockThresholdGuard() {
+      state.stockThresholdEnabled = !isStockThresholdEnabled();
+      saveData();
+      refreshAllUI();
+      showToast(state.stockThresholdEnabled ? "Stock threshold (> 2) enabled." : "Stock threshold OFF — minus/zero stock allowed.");
+    }
+    function syncStockThresholdButton() {
+      const btn = document.getElementById("stock-threshold-toggle-btn");
+      if (!btn) return;
+      const enabled = isStockThresholdEnabled();
+      btn.textContent = enabled ? "Stock Threshold (> 2): ON" : "Stock Threshold (> 2): OFF (Minus Allowed)";
+      btn.className = enabled
+        ? "px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100"
+        : "px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50 text-emerald-800 text-xs font-semibold hover:bg-emerald-100";
     }
     function round2(n) { return Math.round((Number(n) + Number.EPSILON) * 100) / 100; }
     function fmtINR(n) { return "₹" + Number(n || 0).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
@@ -1396,8 +1460,9 @@
       const bnkItemEl = document.getElementById("bnk-item-mode");
       if (bnkItemEl) {
         const prev = bnkItemEl.value || "__MULTI_MIX__";
-        const availItems = state.items.filter(it => Number(it.stock) > 2);
-        bnkItemEl.innerHTML = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (Stock &gt; 2 Only)</option>` +
+        const availItems = state.items.filter(it => hasUsableStock(it));
+        const label = isStockThresholdEnabled() ? "Stock &gt; 2 Only" : "All Items (Minus/Zero Allowed)";
+        bnkItemEl.innerHTML = `<option value="__MULTI_MIX__">★ Smart Multi-Item Mix (${label})</option>` +
           availItems.map(it => `<option value="${escHtml(it.id)}">${escHtml(it.name)} [${escHtml(it.unit || "PCS")}] ₹${it.rate} (Stk:${it.stock})</option>`).join("");
         bnkItemEl.value = [...bnkItemEl.options].some(o => o.value === prev) ? prev : "__MULTI_MIX__";
       }
@@ -1451,20 +1516,13 @@
     }
 
     function saveBankRules() {
-      const customLedgers = [
-        document.getElementById("bnk-upi-ledger")?.value,
-        document.getElementById("bnk-cash-ledger")?.value,
-        document.getElementById("bnk-neft-ledger")?.value
-      ].map(s => String(s || "").trim()).filter(Boolean);
-      let added = false;
-      customLedgers.forEach(name => {
-        if (!state.parties.some(p => p.name.toLowerCase() === name.toLowerCase())) {
-          const grp = /cash/i.test(name) ? "Cash-in-Hand" : (/upi/i.test(name) ? "UPI Clearing" : "Sundry Debtors");
-          state.parties.push({ id: "p_bnk_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5), name, group: grp, gstin: "", state: "Assam" });
-          added = true;
-        }
-      });
-      if (added) {
+      const uVal = (document.getElementById("bnk-upi-ledger")?.value || "UPI").trim();
+      const cVal = (document.getElementById("bnk-cash-ledger")?.value || "Cash").trim();
+      const nVal = (document.getElementById("bnk-neft-ledger")?.value || "Bank Receipts").trim();
+      const addedU = ensurePartyLedgerExists(uVal, "UPI Clearing");
+      const addedC = ensurePartyLedgerExists(cVal, "Cash-in-Hand");
+      const addedN = ensurePartyLedgerExists(nVal, "Sundry Debtors");
+      if (addedU || addedC || addedN) {
         saveData();
         populateSelects();
         renderMasters();
@@ -1486,20 +1544,23 @@
     }
 
     function extractPartyNameFromEntry(narration, mode) {
-      const clean = String(narration || "").replace(/^(upi|neft|rtgs|imps)[\/:\-\s\d]*/i, "").trim();
+      const raw = String(narration || "").trim();
+      if (/^upi$/i.test(raw)) return "UPI";
+      const clean = raw.replace(/^(upi|neft|rtgs|imps)[\/:\-\s\d]*/i, "").trim();
       if (mode === "CONTRA_DEP") return "Cash Deposit";
       if (mode === "CONTRA_WDL") return "Cash Withdrawal";
       if (mode === "CASH_SALE") return (document.getElementById("bnk-cash-ledger")?.value || "Cash").trim();
-      if (mode === "UPI") return clean || (document.getElementById("bnk-upi-ledger")?.value || "UPI Clearing").trim();
+      if (mode === "UPI") return clean || "UPI";
       return clean || (document.getElementById("bnk-neft-ledger")?.value || "Bank Receipts").trim();
     }
 
     function getDefaultLedgerForMode(mode, narration = "") {
+      const raw = String(narration || "").trim();
       if (mode === "CONTRA_DEP") return "Cash Deposit";
       if (mode === "CONTRA_WDL") return "Cash Withdrawal";
       if (mode === "CASH_SALE") return (document.getElementById("bnk-cash-ledger")?.value || "Cash").trim();
-      if (mode === "UPI") return (document.getElementById("bnk-upi-ledger")?.value || "UPI Clearing").trim();
-      return extractPartyNameFromEntry(narration, mode);
+      if (mode === "UPI") return /^upi$/i.test(raw) ? "UPI" : (extractPartyNameFromEntry(raw, mode) || "UPI");
+      return extractPartyNameFromEntry(raw, mode);
     }
 
     function addManualBankReceipt() {
@@ -1587,56 +1648,96 @@
       reader.onload = e => {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-          const rawMatrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
-          let headerIdx = rawMatrix.findIndex(row => row.some(c => /particulars|narration|ledger|name|vch\s*type|voucher\s*type|receipt|debit/i.test(String(c))));
+          const matrix = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: "" });
+
+          // Find actual header row (handles Tally Bank Book where company/account title rows sit above Date | Particulars)
+          let headerIdx = matrix.findIndex(row =>
+            row.some(c => /^(date|vch\s*date|voucher\s*date)$/i.test(String(c || "").trim()))
+          );
           if (headerIdx < 0) headerIdx = 0;
-          const headers = rawMatrix[headerIdx].map(h => String(h || "").trim());
+
+          const headers = (matrix[headerIdx] || []).map(h => String(h || "").trim().toLowerCase());
+          const colDate = headers.findIndex(h => /\bdate\b/.test(h));
+          const colPart = headers.findIndex(h => /particulars|ledger|party|narration|description/.test(h));
+          const colVtype = headers.findIndex(h => /vch\s*type|voucher\s*type/.test(h));
+          const colDebit = headers.findIndex(h => /\bdebit\b|receipt|deposit|dr\b/.test(h));
+          const colCredit = headers.findIndex(h => /\bcredit\b|payment|withdrawal|cr\b/.test(h));
+
+          let detectedOpening = null;
           let parsedCount = 0;
+          const activeBankName = getActiveBankName();
 
-          for (let i = headerIdx + 1; i < rawMatrix.length; i++) {
-            const row = rawMatrix[i];
-            if (!row || !row.length) continue;
-            const obj = {};
-            headers.forEach((h, idx) => { obj[h.toLowerCase()] = row[idx]; });
+          for (let r = headerIdx + 1; r < matrix.length; r++) {
+            const row = matrix[r] || [];
+            const rowJoin = row.map(c => String(c || "").trim()).join(" ");
+            if (!rowJoin) continue;
 
-            const narr = String(obj["ledger name"] || obj["particulars"] || obj["narration"] || obj["party"] || obj["name"] || row[1] || "").trim();
-            if (!narr || /opening balance|closing balance|grand total|carried forward|brought forward/i.test(narr)) continue;
-
-            const vchType = String(obj["voucher type"] || obj["vch type"] || obj["type"] || "").trim();
-            if (vchType && /payment|journal/i.test(vchType)) continue;
-
-            const receiptVal = Number(String(obj["receipt"] ?? obj["debit"] ?? obj["deposit"] ?? obj["dr"] ?? "").replace(/,/g, "")) || 0;
-            const creditVal = Number(String(obj["credit"] ?? obj["withdrawal"] ?? obj["cr"] ?? "").replace(/,/g, "")) || 0;
-            const fallbackAmt = Number(String(obj["amount"] ?? "").replace(/,/g, "")) || 0;
-
-            let amt = round2(receiptVal > 0 ? receiptVal : fallbackAmt);
-            let isCredit = false;
-            if (amt <= 0 && creditVal > 0 && /contra|atm|cash|wdl|withdraw/i.test(`${narr} ${vchType}`)) {
-              amt = round2(creditVal);
-              isCredit = true;
+            // Tally Bank Book puts "To" or "By" in Particulars col and actual Ledger Name in the next column
+            let rawPart = String(colPart >= 0 ? row[colPart] : row[1] || "").trim();
+            if (/^(to|by)$/i.test(rawPart) && colPart >= 0) {
+              rawPart = String(row[colPart + 1] || row[colPart + 2] || "").trim();
+            } else {
+              rawPart = rawPart.replace(/^(to|by)\s+/i, "").trim();
             }
+
+            const debitVal = round2(Number(String(colDebit >= 0 ? row[colDebit] : 0).replace(/,/g, "")) || 0);
+            const creditVal = round2(Number(String(colCredit >= 0 ? row[colCredit] : 0).replace(/,/g, "")) || 0);
+            const vchType = String(colVtype >= 0 ? row[colVtype] : "").trim();
+
+            if (/opening\s*balance/i.test(rawPart)) {
+              if (debitVal > 0) detectedOpening = debitVal;
+              continue;
+            }
+            if (/closing\s*balance|total/i.test(rawPart)) continue;
+            if (!rawPart && debitVal === 0 && creditVal === 0) continue;
+
+            // Skip Payment vouchers unless they are Contra Cash Withdrawals
+            const isContraVch = /contra/i.test(vchType);
+            const isPaymentVch = /payment/i.test(vchType);
+            if (isPaymentVch && !isContraVch) continue;
+
+            const amt = debitVal > 0 ? debitVal : (isContraVch ? creditVal : 0);
             if (amt <= 0) continue;
 
-            const dateStr = normalizeExcelDate(obj["date"] || obj["vch date"] || row[0]);
-            const mode = detectBankReceiptMode(narr, vchType, isCredit);
+            const dateStr = normalizeExcelDate(colDate >= 0 ? row[colDate] : row[0]);
+            const mode = detectBankReceiptMode(rawPart, vchType, debitVal === 0 && creditVal > 0);
+            const ledger = getDefaultLedgerForMode(mode, rawPart);
+
             pendingBankReceipts.push({
-              id: "br_imp_" + Date.now() + "_" + i,
+              id: "br_imp_" + Date.now() + "_" + r,
               bankId: activeBankId,
-              bankName: getActiveBankName(),
+              bankName: activeBankName,
               date: dateStr,
               mode,
-              narration: narr,
-              ledger: getDefaultLedgerForMode(mode, narr),
+              narration: rawPart,
+              ledger,
               amount: amt,
               selected: !isContraMode(mode)
             });
             parsedCount++;
           }
+
+          if (detectedOpening !== null) {
+            const openInp = document.getElementById("bnk-opening-bal");
+            if (openInp) openInp.value = detectedOpening;
+            const activeBnk = (state.banks || []).find(b => b.id === activeBankId);
+            if (activeBnk) { activeBnk.openingBalance = detectedOpening; saveData(); }
+          }
+          let ledgersCreated = 0;
+          pendingBankReceipts.forEach(r => {
+            if (!isContraMode(r.mode) && r.ledger) {
+              const grp = /^upi$/i.test(r.ledger) ? "UPI Clearing" : (/cash/i.test(r.ledger) ? "Cash-in-Hand" : "Sundry Debtors");
+              if (ensurePartyLedgerExists(r.ledger, grp)) ledgersCreated++;
+            }
+          });
+          if (ledgersCreated > 0) saveData();
           renderBankReceiptsTable();
           recalcBankReceiptSummary();
-          showToast(parsedCount ? `Loaded ${parsedCount} Tally receipt/contra entry(s) into ${getActiveBankName()}.` : "No receipt/contra rows found in file.", parsedCount ? "success" : "error");
+          renderMasters();
+          populateSelects();
+          showToast(parsedCount ? `Loaded ${parsedCount} Tally entry(s) & created ${ledgersCreated} ledger(s) in Masters.` : "No receipt/contra rows found in file.", parsedCount ? "success" : "error");
         } catch {
-          showToast("Could not read Tally export file.", "error");
+          showToast("Could not parse Tally bank file.", "error");
         }
         evt.target.value = "";
       };
@@ -1786,7 +1887,7 @@
           const grossFactor = 1 + gstRate / 100;
 
           if (isLast) {
-            // Exact reverse-GST calculation on remaining amount -> zero round-off
+            // Exact reverse-GST calculation on remaining amount (round-off handled at voucher level)
             const lineTotal = round2(remGross);
             const taxable = round2(lineTotal / grossFactor);
             const gstAmt = round2(lineTotal - taxable);
@@ -1849,7 +1950,7 @@
         if (ok && sumTotal === target) return lines;
       }
 
-      // Deterministic single-item exact fallback (taxable + CGST + SGST = exact target, roundOff = 0)
+      // Deterministic single-item exact fallback (taxable + CGST + SGST = exact target)
       const fallbackItem = pool[0];
       const gstRate = Number(fallbackItem.gst) || 0;
       const stdRate = Math.max(1, Number(fallbackItem.rate) || 100);
@@ -1874,8 +1975,22 @@
         cgst,
         sgst,
         igst: 0,
-          total: round2(taxable + cgst + sgst)
-        }];
+        total: round2(taxable + cgst + sgst)
+      }];
+    }
+
+    function computeVoucherRoundOff(targetAmt, rawSubtotal) {
+      const target = round2(targetAmt);
+      const sub = round2(rawSubtotal);
+      const diff = round2(target - sub);
+      // If target is a whole rupee near rawSubtotal (within ±0.99), apply exact Round Off
+      if (Math.abs(diff) < 1) {
+        return { roundOff: diff, total: round2(sub + diff) };
+      }
+      // Always round voucher totals to nearest whole rupee for accounting/bank reconciliation
+      const nearestRupee = Math.round(sub);
+      const rupeeDiff = round2(nearestRupee - sub);
+      return { roundOff: rupeeDiff, total: nearestRupee };
     }
 
     function generateRandomizedBills() {
@@ -1890,7 +2005,7 @@
       const cluster = !!document.getElementById("rand-cluster-dates")?.checked;
       const selectedItemId = document.getElementById("rand-item")?.value || "__MULTI_MIX__";
 
-      const activePool = state.items.filter(it => Number(it.stock) > 2);
+      const activePool = state.items.filter(it => hasUsableStock(it));
       const pool = activePool.length ? activePool : state.items;
       if (!pool.length) {
         showToast("Add inventory items first.", "error");
@@ -1918,7 +2033,8 @@
         const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
         const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
         const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
-        const exactTotal = round2(taxable + cgst + sgst);
+        const rawSubtotal = round2(taxable + cgst + sgst);
+        const { roundOff, total: exactTotal } = computeVoucherRoundOff(amt, rawSubtotal);
         return {
           id: "randv_" + Date.now() + "_" + idx,
           voucherNo: vchNo,
@@ -1931,7 +2047,7 @@
           cgst,
           sgst,
           igst: 0,
-          roundOff: 0,
+          roundOff,
           total: exactTotal
         };
       });
@@ -1983,7 +2099,7 @@
       let seq = parseInt(document.getElementById("bnk-start-num")?.value, 10) || 1;
       const selectedItemMode = document.getElementById("bnk-item-mode")?.value || "__MULTI_MIX__";
 
-      const availableItems = state.items.filter(it => Number(it.stock) > 2);
+      const availableItems = state.items.filter(it => hasUsableStock(it));
       const itemPool = availableItems.length ? availableItems : state.items;
       if (!itemPool.length) {
         showToast("No items with stock > 2 available for billing.", "error");
@@ -2021,7 +2137,8 @@
           const taxable = round2(lines.reduce((s, l) => s + l.taxable, 0));
           const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
           const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
-          const exactTotal = round2(taxable + cgst + sgst);
+          const rawSubtotal = round2(taxable + cgst + sgst);
+          const { roundOff, total: exactTotal } = computeVoucherRoundOff(chunkAmt, rawSubtotal);
 
           pendingBankSplitBills.push({
             id: "bnkv_" + Date.now() + "_" + seq + "_" + cIdx,
@@ -2039,7 +2156,7 @@
             cgst,
             sgst,
             igst: 0,
-            roundOff: 0,
+            roundOff,
             total: exactTotal
           });
         });
@@ -2341,10 +2458,12 @@
     }
 
     function renderMasters() {
+      syncStockThresholdButton();
       const iBody = document.getElementById("items-master-tbody");
       if (iBody) {
+        const thresholdOn = isStockThresholdEnabled();
         iBody.innerHTML = (state.items || []).map(it => {
-          const low = Number(it.stock) <= 2;
+          const low = thresholdOn && Number(it.stock) <= 2;
           return `
             <tr class="hover:bg-slate-50">
               <td class="px-3 py-2 font-medium text-slate-900">${escHtml(it.name)} ${low ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">LOW</span>' : ""}</td>
@@ -2398,7 +2517,7 @@
       const q = (document.getElementById("clr-item-search")?.value || "").trim().toLowerCase();
       const rows = (state.items || []).filter(it => !q || String(it.name || "").toLowerCase().includes(q));
       tbody.innerHTML = rows.map(it => {
-        const blocked = Number(it.stock) <= 2;
+        const blocked = !hasUsableStock(it);
         const rate = Number(it.rate) || 0;
         const gst = Number(it.gst) || 0;
         const taxableRate = round2(rate / (1 + gst / 100));
@@ -2417,8 +2536,8 @@
 
     function runStockClearance() {
       const checkedIds = new Set([...document.querySelectorAll(".clr-item-chk:checked")].map(el => el.getAttribute("data-id")));
-      const pool = (state.items || []).filter(it => checkedIds.has(String(it.id)) && Number(it.stock) > 2);
-      if (!pool.length) { showToast("Select at least one item with stock > 2.", "error"); return; }
+      const pool = (state.items || []).filter(it => checkedIds.has(String(it.id)) && hasUsableStock(it));
+      if (!pool.length) { showToast(isStockThresholdEnabled() ? "Select at least one item with stock > 2." : "Select at least one item.", "error"); return; }
 
       const prefix = (document.getElementById("clr-prefix")?.value || "CLR-").trim();
       const target = Math.max(500, Number(document.getElementById("clr-target")?.value) || 150000);
@@ -2450,6 +2569,8 @@
         const cgst = round2(lines.reduce((s, l) => s + l.cgst, 0));
         const sgst = round2(lines.reduce((s, l) => s + l.sgst, 0));
         const igst = round2(lines.reduce((s, l) => s + l.igst, 0));
+        const rawSubtotal = round2(taxable + cgst + sgst + igst);
+        const { roundOff, total: exactTotal } = computeVoucherRoundOff(amt, rawSubtotal);
         return {
           id: "clrv_" + Date.now() + "_" + i,
           voucherNo: vchNo,
@@ -2462,8 +2583,8 @@
           cgst,
           sgst,
           igst,
-          roundOff: 0,
-          total: round2(taxable + cgst + sgst + igst)
+          roundOff,
+          total: exactTotal
         };
       });
 
@@ -2517,18 +2638,81 @@
           "QTY": ""
         }));
       }
-      return list.map(v => ({
-        "Invoice No": v.invoiceNo || v.voucherNo || "",
-        "Invoice Date": v.date || "",
-        "Party Name": v.party || "",
-        "Bank": v.bankName || "",
-        "Items": (v.lines || []).map(l => `${l.itemName} (${l.qty} ${l.unit || "PCS"})`).join(", "),
-        "Taxable Amount": Number(v.taxable || 0),
-        "CGST": Number(v.cgst || 0),
-        "SGST": Number(v.sgst || 0),
-        "IGST": Number(v.igst || 0),
-        "Total Amount": Number(v.total || 0)
-      }));
+
+      // Sales export: Vyapar / TaxOne format (no Bank column, 1 row per item with same Voucher No & Invoice No)
+      const salesLedger = state.taxConfig?.sales || "GST Sales";
+      const rows = [];
+      list.forEach(v => {
+        const vchNo = v.voucherNo || v.invoiceNo || "";
+        const invNo = v.invoiceNo || v.voucherNo || "";
+        const partyObj = (state.parties || []).find(p => String(p.name || "").trim().toLowerCase() === String(v.party || "").trim().toLowerCase());
+        const gstNo = v.gstin || partyObj?.gstin || "";
+        const pos = v.pos || partyObj?.state || "Assam";
+        const lines = Array.isArray(v.lines) && v.lines.length ? v.lines : [];
+
+        if (!lines.length) {
+          const rawTotal = round2(Number(v.taxable || 0) + Number(v.sgst || 0) + Number(v.cgst || 0) + Number(v.igst || 0));
+          const roundOff = isSalesRoundOffEnabled() ? round2(Math.round(rawTotal) - rawTotal) : 0;
+          const total = isSalesRoundOffEnabled() ? Math.round(rawTotal) : round2(v.total || rawTotal);
+          rows.push({
+            "Voucher No": vchNo,
+            "Invoice No": invNo,
+            "INVOICE DATE": v.date || "",
+            "GST NO": gstNo,
+            "PARTY A/C NAME": v.party || "",
+            "PLACE OF SUPPLY": pos,
+            "SALES LEDGER": salesLedger,
+            "NAME OF ITEM": v.particular || salesLedger,
+            "QUANTITY": "",
+            "RATE": "",
+            "AMOUNT": Number(v.taxable || 0),
+            "SGST": Number(v.sgst || 0),
+            "CGST": Number(v.cgst || 0),
+            "IGST": Number(v.igst || 0),
+            "ROUND OFF": roundOff,
+            "TOTAL AMOUNT": total
+          });
+          return;
+        }
+
+        const voucherRawSum = round2(
+          lines.reduce((s, item) => s + round2(Number(item.taxable || 0) + Number(item.sgst || 0) + Number(item.cgst || 0) + Number(item.igst || 0)), 0)
+        );
+        const voucherRoundOff = isSalesRoundOffEnabled() ? round2(Math.round(voucherRawSum) - voucherRawSum) : 0;
+
+        lines.forEach((l, idx) => {
+          const qty = Number(l.qty || 0);
+          const taxable = Number(l.taxable || 0);
+          const rate = l.rate !== undefined && l.rate !== null ? Number(l.rate) : (qty > 0 ? round2(taxable / qty) : 0);
+          const sgst = Number(l.sgst || 0);
+          const cgst = Number(l.cgst || 0);
+          const igst = Number(l.igst || 0);
+          const isLastLine = idx === lines.length - 1;
+          const lineRawTotal = round2(taxable + sgst + cgst + igst);
+          const roundOff = isLastLine ? voucherRoundOff : 0;
+          const total = round2(lineRawTotal + roundOff);
+
+          rows.push({
+            "Voucher No": vchNo,
+            "Invoice No": invNo,
+            "INVOICE DATE": v.date || "",
+            "GST NO": gstNo,
+            "PARTY A/C NAME": v.party || "",
+            "PLACE OF SUPPLY": pos,
+            "SALES LEDGER": salesLedger,
+            "NAME OF ITEM": l.itemName || "",
+            "QUANTITY": qty || "",
+            "RATE": rate,
+            "AMOUNT": taxable,
+            "SGST": sgst,
+            "CGST": cgst,
+            "IGST": igst,
+            "ROUND OFF": roundOff,
+            "TOTAL AMOUNT": total
+          });
+        });
+      });
+      return rows;
     }
 
     function exportExcel(mode) {
@@ -2752,16 +2936,16 @@ ${vchXml}
     function downloadSampleItemsExcel() {
       if (typeof XLSX === "undefined") { showToast("Excel library not loaded yet.", "error"); return; }
       const sample = [
-        { "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "Rate": 390, "GST %": 28, "Stock": 120 },
-        { "Item Name": "TMT Steel Bar 12mm", "HSN": "7214", "Unit": "KG", "Rate": 62, "GST %": 18, "Stock": 450 }
+        { "Item Name": "10 mm Tmt", "HSN": "7214", "Unit": "KG", "Rate": 44.65, "GST %": 18, "Stock": 2226.40 },
+        { "Item Name": "UltraTech Cement 50kg", "HSN": "2523", "Unit": "BAG", "Rate": 390, "GST %": 28, "Stock": 120 }
       ];
       const wb = XLSX.utils.book_new();
-      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items_Master");
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(sample), "Items");
       const blob = new Blob([XLSX.write(wb, { bookType: "xlsx", type: "array" })], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "Items_Master_Sample.xlsx";
+      a.download = "Sample_Items_Master.xlsx";
       document.body.appendChild(a);
       a.click();
       setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 150);
@@ -2770,29 +2954,261 @@ ${vchXml}
     function uploadItemsExcel(evt) {
       const file = evt.target.files?.[0];
       if (!file) return;
+      if (typeof XLSX === "undefined") { showToast("Excel library not loaded yet.", "error"); return; }
       const reader = new FileReader();
       reader.onload = e => {
         try {
           const wb = XLSX.read(new Uint8Array(e.target.result), { type: "array" });
-          const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: "" });
-          let added = 0;
-          rows.forEach((r, idx) => {
-            const name = String(r["Item Name"] || r["Name"] || r["Item"] || "").trim();
-            if (!name) return;
-            state.items.unshift({
-              id: "it_imp_" + Date.now() + "_" + idx,
-              name,
-              hsn: String(r["HSN"] || r["HSN/SAC"] || "9999").trim(),
-              unit: String(r["Unit"] || "PCS").trim().toUpperCase(),
-              rate: Math.max(0, Number(r["Rate"] || r["Std Rate"] || 0) || 0),
-              gst: Number(r["GST %"] || r["GST"] || 18) || 0,
-              stock: Number(r["Stock"] || r["Qty"] || 0) || 0
-            });
-            added++;
+
+          const parseGstRateSetupSheet = sheet => {
+            const m = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+            const hIdx = m.findIndex(r => r.some(c => /taxability|integrated\s*tax|hsn\/sac/i.test(String(c || ""))));
+            if (hIdx < 0) return null;
+            const maxC = Math.max(...m.slice(hIdx, hIdx + 2).map(r => (r || []).length), 0);
+            const hdrs = Array.from({ length: maxC }, (_, c) =>
+              [m[hIdx]?.[c], m[hIdx + 1]?.[c]].map(v => String(v || "").trim().toLowerCase()).filter(Boolean).join(" ")
+            );
+            const cName = hdrs.findIndex(h => /particulars|item/.test(h));
+            const cHsn = hdrs.findIndex(h => /hsn|sac/.test(h));
+            const cTaxab = hdrs.findIndex(h => /taxability/.test(h));
+            const cIgst = hdrs.findIndex(h => /integrated/.test(h));
+            const cCgst = hdrs.findIndex(h => /central/.test(h));
+            const cSgst = hdrs.findIndex(h => /state/.test(h));
+
+            const entries = [];
+            let currentSlabGst = 0;
+            for (let r = hIdx + 2; r < m.length; r++) {
+              const row = m[r] || [];
+              const name = String(cName >= 0 ? row[cName] : row[0] || "").trim();
+              if (!name || /^(grand\s*total|total|particulars|note\s*:?)$/i.test(name)) continue;
+              if (/^\*|\bstock\s*group\s*has\s*items\b|\bgst\s*rate\s*details\s*in\s*brackets\b|\bderived\s*from\s*company\b/i.test(name)) continue;
+              const col1Text = String(row[1] || "").trim();
+              const taxability = String(cTaxab >= 0 ? row[cTaxab] : "").trim();
+              const hsn = String(cHsn >= 0 ? row[cHsn] : "").trim();
+              const igstRaw = String(cIgst >= 0 ? row[cIgst] : "").replace(/%/g, "").trim();
+              const cgstRaw = String(cCgst >= 0 ? row[cCgst] : "").replace(/%/g, "").trim();
+              const sgstRaw = String(cSgst >= 0 ? row[cSgst] : "").replace(/%/g, "").trim();
+
+              const slabMatch = name.match(/integrated\s*tax[\s\-:]*(\d+(?:\.\d+)?)\s*%/i);
+              if (slabMatch || /^exempt$/i.test(name) || /gst\s*not\s*applicable/i.test(name) || /\d+\s*stock\s*items?/i.test(col1Text)) {
+                if (slabMatch) currentSlabGst = Number(slabMatch[1]) || 0;
+                else if (/^exempt$/i.test(name) || /gst\s*not\s*applicable/i.test(name)) currentSlabGst = 0;
+                continue;
+              }
+
+              // Skip non-item rows that have no Applicable From date, HSN, Taxability, or GST rate
+              if (!col1Text && !hsn && !taxability && !igstRaw && !cgstRaw && !sgstRaw) continue;
+
+              let gst = currentSlabGst;
+              if (/exempt|nil|non[\-\s]*gst|not\s*applicable/i.test(taxability)) gst = 0;
+              else if (igstRaw !== "" && !isNaN(Number(igstRaw))) gst = Number(igstRaw);
+              else if (cgstRaw !== "" || sgstRaw !== "") gst = round2((Number(cgstRaw) || 0) + (Number(sgstRaw) || 0));
+
+              entries.push({ name, hsn: hsn || "9999", gst });
+            }
+            return entries;
+          };
+
+          // Check all tabs in workbook for Tally's "GST Rate Setup" sheet (standalone or alongside Stock Summary)
+          let gstSetupMap = new Map();
+          let gstSetupEntries = [];
+          wb.SheetNames.forEach(sName => {
+            const parsed = parseGstRateSetupSheet(wb.Sheets[sName]);
+            if (parsed && parsed.length) {
+              gstSetupEntries = parsed;
+              parsed.forEach(entry => gstSetupMap.set(entry.name.toLowerCase(), entry));
+            }
           });
+
+          const stockSheetName = wb.SheetNames.find(sName => !parseGstRateSetupSheet(wb.Sheets[sName])) || wb.SheetNames[0];
+          const isOnlyGstSetup = wb.SheetNames.every(sName => Boolean(parseGstRateSetupSheet(wb.Sheets[sName])));
+
+          const normalizeItemKey = rawName =>
+            String(rawName || "")
+              .trim()
+              .toLowerCase()
+              .replace(/\s+/g, " ");
+
+          const mergedGstMap = new Map();
+          gstSetupMap.forEach((entry, key) => mergedGstMap.set(normalizeItemKey(key), entry));
+
+          if (isOnlyGstSetup && gstSetupEntries.length) {
+            let updated = 0;
+            let added = 0;
+            gstSetupEntries.forEach((entry, idx) => {
+              const key = normalizeItemKey(entry.name);
+              const existing = (state.items || []).find(it => normalizeItemKey(it.name) === key);
+              if (existing) {
+                existing.gst = entry.gst;
+                if (entry.hsn && entry.hsn !== "9999") existing.hsn = entry.hsn;
+                updated++;
+              } else {
+                state.items.unshift({
+                  id: "it_gst_" + Date.now() + "_" + idx,
+                  name: entry.name,
+                  hsn: entry.hsn || "9999",
+                  unit: "PCS",
+                  rate: 0,
+                  gst: entry.gst,
+                  stock: 0
+                });
+                added++;
+              }
+            });
+            saveData();
+            refreshAllUI();
+            showToast(`GST Rate Setup applied: ${updated} item(s) updated, ${added} new item(s) added with HSN & GST %.`);
+            evt.target.value = "";
+            return;
+          }
+
+          const matrix = XLSX.utils.sheet_to_json(wb.Sheets[stockSheetName], { header: 1, defval: "" });
+
+          // Locate multi-row Tally Stock Summary header (Particulars + Quantity / Rate / Value)
+          let headerIdx = matrix.findIndex(row =>
+            row.some(c => /^particulars$/i.test(String(c || "").trim()))
+          );
+          if (headerIdx < 0) headerIdx = 0;
+
+          const maxCols = Math.max(...matrix.slice(headerIdx, headerIdx + 4).map(r => (r || []).length), 0);
+          const mergedHeaders = Array.from({ length: maxCols }, (_, colIdx) =>
+            [matrix[headerIdx]?.[colIdx], matrix[headerIdx + 1]?.[colIdx], matrix[headerIdx + 2]?.[colIdx], matrix[headerIdx + 3]?.[colIdx]]
+              .map(v => String(v || "").trim().toLowerCase())
+              .filter(Boolean)
+              .join(" ")
+          );
+
+          const colName = mergedHeaders.findIndex(h => /particulars|item\s*name|name/.test(h));
+          const colQty = mergedHeaders.findIndex(h => /\bqty\b|quantity|closing\s*balance\s*quantity/.test(h));
+          const colRate = mergedHeaders.findIndex(h => /\brate\b/.test(h));
+          const colValue = mergedHeaders.findIndex(h => /\bvalue\b|amount/.test(h));
+          const colHsn = mergedHeaders.findIndex(h => /hsn|sac/.test(h));
+          const colGst = mergedHeaders.findIndex(h => /gst/.test(h));
+
+          const parseQtyAndUnit = rawQty => {
+            if (typeof rawQty === "number") return { qty: round2(rawQty), unit: "" };
+            const s = String(rawQty || "").trim();
+            if (!s) return { qty: 0, unit: "" };
+            const m = s.match(/^([+-]?\d[\d,]*(?:\.\d+)?)\s*([a-zA-Z%]+)?/);
+            const num = m ? Number(m[1].replace(/,/g, "")) : 0;
+            const unit = m && m[2] ? m[2].toUpperCase() : "";
+            return { qty: isNaN(num) ? 0 : round2(num), unit };
+          };
+
+          const parseRateNum = rawRate => {
+            if (typeof rawRate === "number") return round2(rawRate);
+            const s = String(rawRate || "").trim();
+            if (!s) return 0;
+            const m = s.match(/([+-]?\d[\d,]*(?:\.\d+)?)/);
+            const num = m ? Number(m[1].replace(/,/g, "")) : 0;
+            return isNaN(num) ? 0 : round2(num);
+          };
+
+          let currentGroupGst = null;
+          let added = 0;
+          let updated = 0;
+          const matchedGstKeys = new Set();
+
+          for (let r = headerIdx + 1; r < matrix.length; r++) {
+            const row = matrix[r] || [];
+            const name = String(colName >= 0 ? row[colName] : row[0] || "").trim();
+            if (!name) continue;
+            if (/^(grand\s*total|total|particulars|closing\s*balance|quantity|rate|value)$/i.test(name)) continue;
+
+            const rawQty = colQty >= 0 ? row[colQty] : "";
+            const rawRate = colRate >= 0 ? row[colRate] : "";
+            const rawVal = colValue >= 0 ? row[colValue] : "";
+            const hasQty = String(rawQty ?? "").trim() !== "";
+            const hasRate = String(rawRate ?? "").trim() !== "";
+            const hasVal = String(rawVal ?? "").trim() !== "";
+
+            // Detect Tally GST group header rows like "28 % Good's" or "18% Goods"
+            const groupGstMatch = name.match(/(\d+(?:\.\d+)?)\s*%\s*(?:good'?s|gst|tax)/i);
+            if (groupGstMatch && !hasQty && !hasRate) {
+              currentGroupGst = Number(groupGstMatch[1]) || 0;
+              continue;
+            }
+
+            // Skip pure group subtotal rows that have no quantity/rate and no GST setup match
+            const key = normalizeItemKey(name);
+            const gstEntry = mergedGstMap.get(key);
+            if (!hasQty && !hasRate && hasVal && !gstEntry) continue;
+
+            const parsedQty = parseQtyAndUnit(rawQty);
+            const clampedStock = parsedQty.qty < 0 ? 0 : parsedQty.qty;
+            const rate = parseRateNum(rawRate);
+            const hsnFromSheet = colHsn >= 0 ? String(row[colHsn] || "").trim() : "";
+            const gstFromSheet = colGst >= 0 ? Number(String(row[colGst] || "").replace(/%/g, "").trim()) : NaN;
+
+            let resolvedGst = 18;
+            if (gstEntry) {
+              resolvedGst = gstEntry.gst;
+              matchedGstKeys.add(key);
+            } else if (!isNaN(gstFromSheet) && String(row[colGst] || "").trim() !== "") {
+              resolvedGst = gstFromSheet;
+            } else if (currentGroupGst !== null) {
+              resolvedGst = currentGroupGst;
+            }
+
+            const resolvedHsn = (gstEntry && gstEntry.hsn && gstEntry.hsn !== "9999")
+              ? gstEntry.hsn
+              : (hsnFromSheet || "9999");
+
+            const existing = (state.items || []).find(it => normalizeItemKey(it.name) === key);
+            if (existing) {
+              if (hasQty) existing.stock = clampedStock;
+              if (hasRate && rate > 0) existing.rate = rate;
+              if (parsedQty.unit) existing.unit = parsedQty.unit;
+              if (gstEntry || (!isNaN(gstFromSheet) && String(row[colGst] || "").trim() !== "") || currentGroupGst !== null) {
+                existing.gst = resolvedGst;
+              }
+              if (resolvedHsn && resolvedHsn !== "9999") existing.hsn = resolvedHsn;
+              updated++;
+            } else {
+              state.items.unshift({
+                id: "it_imp_" + Date.now() + "_" + r,
+                name,
+                hsn: resolvedHsn,
+                unit: parsedQty.unit || "PCS",
+                rate: rate > 0 ? rate : 0,
+                gst: resolvedGst,
+                stock: clampedStock
+              });
+              added++;
+            }
+          }
+
+          // Also append any GST Rate Setup items that weren't in Stock Summary so nothing is lost
+          mergedGstMap.forEach((entry, key) => {
+            if (matchedGstKeys.has(key)) return;
+            const existing = (state.items || []).find(it => normalizeItemKey(it.name) === key);
+            if (existing) {
+              existing.gst = entry.gst;
+              if (entry.hsn && entry.hsn !== "9999") existing.hsn = entry.hsn;
+              updated++;
+            } else {
+              state.items.unshift({
+                id: "it_gst_" + Date.now() + "_" + key.slice(0, 8),
+                name: entry.name,
+                hsn: entry.hsn || "9999",
+                unit: "PCS",
+                rate: 0,
+                gst: entry.gst,
+                stock: 0
+              });
+              added++;
+            }
+          });
+
           saveData();
           refreshAllUI();
-          showToast(added ? `Imported ${added} item(s).` : "No valid items found in sheet.", added ? "success" : "error");
+          const totalProcessed = added + updated;
+          showToast(
+            totalProcessed
+              ? `Imported ${added} & updated ${updated} item(s) (${mergedGstMap.size ? "Stock + GST Rate Setup merged" : "Stock Summary"} — negative stock clamped to 0).`
+              : "No valid items found in sheet.",
+            totalProcessed ? "success" : "error"
+          );
         } catch {
           showToast("Could not import items Excel file.", "error");
         }
@@ -2950,6 +3366,7 @@ ${vchXml}
 
     function refreshAllUI() {
       populateSelects();
+      syncSalesRoundOffButton();
       loadTaxConfigInputs();
       renderDashboard();
       renderBankRegistry();
